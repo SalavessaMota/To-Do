@@ -31,15 +31,6 @@ const props = defineProps<{
 }>();
 
 /**
- * Verifica se a tarefa é futura (apenas baseada na data)
- */
-function isFutureTask(task: Task) {
-    if (!task.due_date) return false;
-    const today = new Date().toISOString().split('T')[0];
-    return task.due_date > today;
-}
-
-/**
  * Calcula a duração entre hora de início e fim
  */
 function computeDuration(task: Task): string {
@@ -136,9 +127,7 @@ function computeDuration(task: Task): string {
 
                     <!-- Botão de marcar como concluída -->
                     <button
-                        :disabled="isFutureTask(task)"
-                        @click.stop="!isFutureTask(task) && $emit('toggle-complete', task.id)"
-                        class="disabled:cursor-not-allowed"
+                        @click.stop="$emit('toggle-complete', task.id)"
                         v-bind:aria-pressed="task.completed ? 'true' : 'false'"
                         v-bind:aria-expanded="isExpanded ? 'true' : 'false'"
                         :aria-label="task.completed ? 'Tarefa completa' : 'Marcar como completa'"

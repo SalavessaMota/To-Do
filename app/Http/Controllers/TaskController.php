@@ -2,43 +2,37 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\Tasks\CalendarEventsRequest;
+use App\Http\Requests\Tasks\RescheduleTaskRequest;
+use App\Http\Requests\Tasks\StoreTaskRequest;
+use App\Http\Requests\Tasks\TaskFilterRequest;
+use App\Http\Requests\Tasks\UpdateTaskRequest;
 use App\Models\Task;
 use App\Models\TaskFile;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
+use Inertia\Response;
 
 class TaskController extends Controller
 {
     /**
      * Lista as tarefas com base nos filtros fornecidos (estado, prioridade, data).
      */
-    public function index(Request $request)
+    public function index(TaskFilterRequest $request): Response
     {
-        $filters = $request->only(['state', 'priority', 'due_date']);
+        $filters = $request->filters();
 
-        if (!$request->hasAny(['state', 'priority', 'due_date'])) {
-            $filters['due_date'] = now()->toDateString();
-        }
-
-        $query = Task::where('user_id', Auth::id());
-
-        if (!empty($filters['state']) && $filters['state'] !== 'all') {
-            $query->where('completed', $filters['state'] === 'completed');
-        }
-
-        if (!empty($filters['priority']) && $filters['priority'] !== 'all') {
-            $query->where('priority', $filters['priority']);
-        }
-
-        if (!empty($filters['due_date'])) {
-            $query->where('due_date', $filters['due_date']);
-        }
-
-        $tasks = $query->withCount('files')->orderBy('due_date', 'desc')->get();
+        $tasks = $request->user()->tasks()
+            ->when($filters['state'] !== 'all', fn ($query) => $query->where('completed', $filters['state'] === 'completed'))
+            ->when($filters['priority'] !== 'all', fn ($query) => $query->where('priority', $filters['priority']))
+            ->when($filters['due_date'], fn ($query, $date) => $query->dueOn($date))
+            ->withCount('files')
+            ->orderBy('due_date')
+            ->orderBy('start_time')
+            ->get();
 
         return Inertia::render('Tasks/Index', [
             'tasks' => $tasks,
@@ -49,19 +43,35 @@ class TaskController extends Controller
     /**
      * Mostra todas as tarefas num formato de calendário.
      */
-    public function calendar()
+    public function calendar(Request $request): Response
     {
-        $tasks = Task::with('files')->where('user_id', Auth::id())->get();
-
         return Inertia::render('Tasks/Calendar', [
-            'tasks' => $tasks,
+            'tasks' => $request->user()->tasks()->with('files')->get(),
+        ]);
+    }
+
+    /**
+     * Tarefas com data dentro do intervalo visível no calendário.
+     */
+    public function events(CalendarEventsRequest $request): JsonResponse
+    {
+        [$from, $until] = $request->range();
+
+        return response()->json([
+            'tasks' => $request->user()->tasks()
+                ->where('due_date', '>=', $from)
+                ->where('due_date', '<', $until)
+                ->with('files')
+                ->orderBy('due_date')
+                ->orderBy('start_time')
+                ->get(),
         ]);
     }
 
     /**
      * Formulário de criação de nova tarefa.
      */
-    public function create()
+    public function create(): Response
     {
         return Inertia::render('Tasks/Create');
     }
@@ -69,64 +79,11 @@ class TaskController extends Controller
     /**
      * Armazena uma nova tarefa.
      */
-    public function store(Request $request)
+    public function store(StoreTaskRequest $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'title'         => 'required|string|max:255',
-            'notes'         => 'nullable|string',
-            'due_date'      => 'date|after_or_equal:today',
-            'start_time'    => [
-                'nullable',
-                'date_format:H:i',
-                function ($attribute, $value, $fail) use ($request) {
-                    $dueDate = $request->input('due_date');
-                    if ($dueDate === now()->toDateString() && $value) {
-                        $currentTime = now()->format('H:i');
-                        if ($value < $currentTime) {
-                            $fail('A hora de início não pode ser no passado.');
-                        }
-                    }
-                },
-            ],
-            'end_time'      => [
-                'nullable',
-                'date_format:H:i',
-                function ($attribute, $value, $fail) use ($request) {
-                    $startTime = $request->input('start_time');
-                    if ($startTime && $value && strtotime($value) <= strtotime($startTime)) {
-                        $fail('A hora de término deve ser depois da hora de início.');
-                    }
-                },
-            ],
-            'priority'      => 'required|in:high,medium,low',
-            'attachments.*' => 'file|max:10240',
-        ], [
-            'due_date' => 'Selecione uma data.',
-        ]);
+        $task = $request->user()->tasks()->create($request->safe()->except('attachments'));
 
-        $validated['user_id'] = Auth::id();
-
-        if (!empty($validated['start_time']) && !empty($validated['end_time'])) {
-            $start = strtotime($validated['start_time']);
-            $end = strtotime($validated['end_time']);
-            if ($end < $start) {
-                $end += 24 * 60 * 60;
-            }
-            $validated['duration'] = ($end - $start) / 60;
-        }
-
-        $task = Task::create($validated);
-
-        if ($request->hasFile('attachments')) {
-            foreach ($request->file('attachments') as $file) {
-                $path = $file->store('attachments', 'public');
-
-                $task->files()->create([
-                    'filename' => $file->getClientOriginalName(),
-                    'path'     => $path,
-                ]);
-            }
-        }
+        $this->storeAttachments($request, $task);
 
         return redirect()->back();
     }
@@ -134,21 +91,21 @@ class TaskController extends Controller
     /**
      * Mostra os detalhes de uma tarefa específica.
      */
-    public function show($id)
+    public function show(Task $task): Response
     {
-        $task = Task::with('files')->where('user_id', Auth::id())->findOrFail($id);
+        $this->authorize('view', $task);
 
         return Inertia::render('Tasks/Show', [
-            'task' => $task,
+            'task' => $task->load('files'),
         ]);
     }
 
     /**
      * Formulário de edição de uma tarefa.
      */
-    public function edit($id)
+    public function edit(Task $task): Response
     {
-        $task = Task::where('user_id', Auth::id())->findOrFail($id);
+        $this->authorize('update', $task);
 
         return Inertia::render('Tasks/Edit', [
             'task' => $task->load('files'),
@@ -158,65 +115,13 @@ class TaskController extends Controller
     /**
      * Actualiza os dados de uma tarefa.
      */
-    public function update(Request $request, $id)
+    public function update(UpdateTaskRequest $request, Task $task): RedirectResponse
     {
-        $task = Task::where('user_id', Auth::id())->findOrFail($id);
+        $this->authorize('update', $task);
 
-        foreach (['start_time', 'end_time'] as $field) {
-            $value = $request->input($field);
-            if ($value && preg_match('/^\d{2}:\d{2}(:\d{2})?$/', $value)) {
-                $request->merge([$field => substr($value, 0, 5)]);
-            }
-        }
+        $task->update($request->safe()->except('attachments'));
 
-        $today = now()->toDateString();
-
-        $validated = $request->validate([
-            'title'       => 'required|string|max:255',
-            'notes'       => 'nullable|string',
-            'due_date'    => ['nullable', 'date'],
-            'start_time'  => 'nullable|date_format:H:i',
-            'end_time'    => [
-                'nullable',
-                'date_format:H:i',
-                function ($attribute, $value, $fail) use ($request) {
-                    $start = $request->input('start_time');
-                    if ($start && $value && strtotime($value) <= strtotime($start)) {
-                        $fail('A hora de término deve ser após a hora de início.');
-                    }
-                },
-            ],
-            'priority'    => 'required|in:high,medium,low',
-            'completed'   => [
-                'nullable',
-                'boolean',
-                function ($attribute, $value, $fail) use ($request, $today) {
-                    $dueDate = $request->input('due_date');
-                    if ($value && $dueDate && $dueDate > $today) {
-                        $fail('Não é possível marcar como concluída uma tarefa com data futura.');
-                    }
-                },
-            ],
-        ], [
-            'due_date.after_or_equal' => 'A data para realização deve ser hoje ou no futuro.',
-            'end_time.date_format'    => 'A hora de término deve ter o formato HH:MM.',
-            'end_time.*'              => 'A hora de término deve ser após a hora de início.',
-            'completed.*'             => 'Não é possível marcar como concluída uma tarefa com data futura.',
-            'attachments.*'           => 'file|max:10240',
-        ]);
-
-        $task->update($validated);
-
-        if ($request->hasFile('attachments')) {
-            foreach ($request->file('attachments') as $file) {
-                $path = $file->store('attachments', 'public');
-
-                $task->files()->create([
-                    'filename' => $file->getClientOriginalName(),
-                    'path'     => $path,
-                ]);
-            }
-        }
+        $this->storeAttachments($request, $task);
 
         return redirect()->back();
     }
@@ -224,11 +129,11 @@ class TaskController extends Controller
     /**
      * Alterna o estado de conclusão de uma tarefa.
      */
-    public function toggle(int $id)
+    public function toggle(Task $task): RedirectResponse
     {
-        $task = Task::where('user_id', Auth::id())->findOrFail($id);
-        $task->completed = !$task->completed;
-        $task->save();
+        $this->authorize('update', $task);
+
+        $task->update(['completed' => ! $task->completed]);
 
         return redirect()->back();
     }
@@ -236,53 +141,53 @@ class TaskController extends Controller
     /**
      * Remove uma tarefa específica.
      */
-    public function destroy($id)
+    public function destroy(Task $task): RedirectResponse
     {
-        $task = Task::findOrFail($id);
-
-        if ($task->user_id !== Auth::id()) {
-            abort(403);
-        }
+        $this->authorize('delete', $task);
 
         $task->delete();
+
+        return redirect()->back();
     }
 
     /**
      * Elimina um ficheiro associado à tarefa.
      */
-    public function deleteFile($id)
+    public function deleteFile(TaskFile $file): RedirectResponse
     {
-        $file = TaskFile::findOrFail($id);
-
-        if ($file->task->user_id !== Auth::id()) {
-            abort(403);
-        }
-
-        $taskId = $file->task_id;
+        $this->authorize('delete', $file);
 
         Storage::disk('public')->delete($file->path);
         $file->delete();
 
-        return redirect()->route('tasks.edit', $taskId);
+        return redirect()->route('tasks.edit', $file->task_id);
     }
 
     /**
      * Reagenda uma tarefa (data e/ou horas).
      */
-    public function reschedule(Request $request, Task $task)
+    public function reschedule(RescheduleTaskRequest $request, Task $task): JsonResponse
     {
-        if ($task->user_id !== Auth::id()) {
-            return response()->json([
-                'message' => 'Não tem permissão para alterar esta tarefa.'
-            ], Response::HTTP_FORBIDDEN);
-        }
+        $this->authorize('update', $task);
+
+        $validated = $request->validated();
 
         $task->update([
-            'due_date'   => $request->due_date,
-            'start_time' => $request->start_time,
-            'end_time'   => $request->end_time,
+            'due_date' => $validated['due_date'],
+            'start_time' => $validated['start_time'] ?? null,
+            'end_time' => $validated['end_time'] ?? null,
         ]);
 
         return response()->json(['success' => true]);
+    }
+
+    private function storeAttachments(Request $request, Task $task): void
+    {
+        foreach ($request->file('attachments', []) as $file) {
+            $task->files()->create([
+                'filename' => $file->getClientOriginalName(),
+                'path' => $file->store('attachments', 'public'),
+            ]);
+        }
     }
 }

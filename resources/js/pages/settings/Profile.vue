@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/AppLayout.vue';
 import SettingsLayout from '@/layouts/settings/Layout.vue';
 import { type BreadcrumbItem, type SharedData, type User } from '@/types';
+import { ChevronDown } from 'lucide-vue-next';
 
 interface Props {
     mustVerifyEmail: boolean;
@@ -31,7 +32,12 @@ const user = page.props.auth.user as User;
 const form = useForm({
     name: user.name,
     email: user.email,
+    timezone: user.timezone,
 });
+
+// Lista de fusos do browser; o fuso guardado entra sempre, mesmo que o browser não o conheça
+const supportedTimezones: string[] = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : [];
+const timezones = supportedTimezones.includes(user.timezone) ? supportedTimezones : [user.timezone, ...supportedTimezones];
 
 const submit = () => {
     form.patch(route('profile.update'), {
@@ -67,6 +73,24 @@ const submit = () => {
                             placeholder="Endereço de email"
                         />
                         <InputError class="mt-2" :message="form.errors.email" />
+                    </div>
+
+                    <div class="grid gap-2">
+                        <Label for="timezone">Fuso horário</Label>
+                        <!-- Sem a aparência nativa, o texto alinha com o dos inputs e a seta fica igual à dos outros selects -->
+                        <div class="relative mt-1">
+                            <select
+                                id="timezone"
+                                v-model="form.timezone"
+                                required
+                                class="block h-10 w-full appearance-none rounded-md border border-input bg-background py-2 pl-3 pr-9 text-base ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 md:text-sm"
+                            >
+                                <option v-for="timezone in timezones" :key="timezone" :value="timezone">{{ timezone.replace(/_/g, ' ') }}</option>
+                            </select>
+                            <ChevronDown class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 opacity-50" aria-hidden="true" />
+                        </div>
+                        <p class="text-sm text-muted-foreground">Usado para saber que dia é "hoje" e para as horas das tarefas.</p>
+                        <InputError class="mt-2" :message="form.errors.timezone" />
                     </div>
 
                     <div v-if="mustVerifyEmail && !user.email_verified_at">

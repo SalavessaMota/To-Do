@@ -39,6 +39,8 @@ class RegisteredUserController extends Controller
         $user = User::create([
             'name' => $request->name,
             'email' => $request->email,
+            // Um fuso desconhecido nunca impede o registo: fica o fuso por omissão
+            'timezone' => User::resolveTimezone($request->string('timezone')->toString() ?: null),
             'password' => Hash::make($request->password),
         ]);
 

@@ -2,83 +2,54 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Task;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
+use Carbon\CarbonInterface;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
+use Inertia\Response;
 
 class HomeController extends Controller
 {
-    public function index()
+    public function index(Request $request): Response
     {
-        // Obter a data actual no formato YYYY-MM-DD
-        $today = now()->toDateString();
-        $userId = Auth::id();
+        $user = $request->user();
+        $now = $user->localNow();
+        $today = $now->toDateString();
 
-        // Tarefas marcadas para hoje, do utilizador autenticado
-        $todayTasks = Task::where('user_id', Auth::id())
-            ->whereDate('due_date', $today)
-            ->withCount('files') // Conta o número de ficheiros associados a cada tarefa
-            ->get();
+        // Semana atual, de segunda a domingo, no fuso horário do utilizador
+        $weekStart = $now->startOfWeek(CarbonInterface::MONDAY);
+        $weekEnd = $weekStart->addDays(6);
 
-        // Tarefas de datas anteriores, ainda por concluir
-        $uncompletedPastTasks = Task::where('user_id', Auth::id())
-            ->whereDate('due_date', '<', $today)
-            ->withCount('files') // Conta o número de ficheiros associados a cada tarefa
-            ->where('completed', false)
-            ->get();
-
-        // Tarefas agendadas para datas futuras
-        $futureTasks = Task::where('user_id', Auth::id())
-            ->whereDate('due_date', '>', $today)
-            ->withCount('files') // Conta o número de ficheiros associados a cada tarefa
-            ->get();
-
-        // Início e fim da semana atual
-        $startOfWeek = now()->startOfWeek();
-        $endOfWeek = now()->endOfWeek();
-
-        // Inicializa os dias da semana com 0
-        $weekDays = collect();
-        for ($date = $startOfWeek->copy(); $date->lte($endOfWeek); $date->addDay()) {
-            $weekDays->put($date->toDateString(), [
-                'date' => $date->toDateString(),
+        $chart = [];
+        for ($day = $weekStart; $day->lte($weekEnd); $day = $day->addDay()) {
+            $chart[$day->toDateString()] = [
+                'date' => $day->toDateString(),
                 'high' => 0,
                 'medium' => 0,
                 'low' => 0,
-            ]);
+            ];
         }
 
-        // Busca as tarefas da semana agrupadas por data e prioridade
-        $tasksGrouped = Task::select(
-            DB::raw('DATE(due_date) as date'),
-            DB::raw('priority'),
-            DB::raw('count(*) as total')
-        )
-            ->where('user_id', $userId)
-            ->whereNotNull('due_date')
-            ->whereBetween('due_date', [$startOfWeek, $endOfWeek])
-            ->groupBy('date', 'priority')
+        // Totais da semana agrupados por dia e prioridade
+        $totals = $user->tasks()
+            ->dueBetween($weekStart->toDateString(), $weekEnd->toDateString())
+            ->selectRaw('due_date, priority, count(*) as total')
+            ->groupBy('due_date', 'priority')
+            ->toBase()
             ->get();
 
-        // Atualiza os dias com os totais reais
-        foreach ($tasksGrouped as $task) {
-            if ($weekDays->has($task->date)) {
-                $day = $weekDays->get($task->date);
-                $day[$task->priority] = $task->total;
-                $weekDays->put($task->date, $day);
+        foreach ($totals as $row) {
+            $date = substr((string) $row->due_date, 0, 10);
+
+            if (isset($chart[$date][$row->priority])) {
+                $chart[$date][$row->priority] = (int) $row->total;
             }
         }
 
-        // Recolhe os dados prontos para o chart
-        $chartData = $weekDays->values();
-
-        // Renderiza a view "Dashboard" com as listas de tarefas organizadas
         return Inertia::render('Dashboard', [
-            'todayTasks' => $todayTasks,
-            'uncompletedPastTasks' => $uncompletedPastTasks,
-            'futureTasks' => $futureTasks,
-            'chartData' => $chartData,
+            'todayTasks' => $user->tasks()->dueOn($today)->withCount('files')->get(),
+            'uncompletedPastTasks' => $user->tasks()->overdue($today)->withCount('files')->get(),
+            'futureTasks' => $user->tasks()->upcoming($today)->withCount('files')->get(),
+            'chartData' => array_values($chart),
         ]);
     }
 }

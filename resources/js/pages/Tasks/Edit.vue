@@ -135,15 +135,6 @@ const completedString = computed({
 })
 
 /**
- * Verifica se a tarefa tem data futura
- */
-const isFutureTask = computed(() => {
-    if (!form.due_date) return false
-    const today = new Date().toISOString().split('T')[0]
-    return form.due_date > today
-})
-
-/**
  * Envio do formulário
  */
 const submit = () => {
@@ -317,13 +308,10 @@ const handleFileChange = (event: Event) => {
                         <SelectContent>
                             <SelectGroup>
                                 <SelectItem value="false">Pendente</SelectItem>
-                                <SelectItem value="true" :disabled="isFutureTask">Concluída</SelectItem>
+                                <SelectItem value="true">Concluída</SelectItem>
                             </SelectGroup>
                         </SelectContent>
                     </Select>
-                    <p v-if="isFutureTask" class="text-sm text-yellow-500 mt-1">
-                        Não é possível marcar como concluída uma tarefa com data futura.
-                    </p>
                     <InputError :message="form.errors.completed" />
                 </div>
 
@@ -352,7 +340,7 @@ const handleFileChange = (event: Event) => {
                     <Button variant="secondary" class="flex-1">
                         <Link :href="route('tasks.index')">Ir para as tarefas</Link>
                     </Button>
-                    <Button type="submit" class="flex-1" :disabled="form.processing || (form.completed && isFutureTask)">
+                    <Button type="submit" class="flex-1" :disabled="form.processing">
                         Atualizar Tarefa
                     </Button>
                 </div>

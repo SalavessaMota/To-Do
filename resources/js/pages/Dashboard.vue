@@ -16,6 +16,7 @@ import TaskChart from '@/components/Tasks/TaskChart.vue'
 import { Button } from '@/components/ui/button'
 import { Loader2 } from 'lucide-vue-next'
 import { useToast } from '@/components/ui/toast/use-toast'
+import { todayLocal } from '@/lib/dates'
 import {
     Dialog,
     DialogContent,
@@ -51,7 +52,7 @@ const { toast } = useToast()
  * Alternar estado de conclusão da tarefa
  */
 const toggleTask = (id: number) => {
-    Inertia.post(route('tasks.toggle', id), {}, { preserveScroll: true })
+    Inertia.patch(route('tasks.toggle', id), {}, { preserveScroll: true })
 }
 
 /**
@@ -124,7 +125,7 @@ async function createTaskFromSuggestion(suggestion: string) {
         setTimeout(() => {
             Inertia.post(route('tasks.store'), {
                 title: suggestion,
-                due_date: new Date().toISOString().split('T')[0],
+                due_date: todayLocal(),
                 priority: 'medium',
             })
         }, 2000)

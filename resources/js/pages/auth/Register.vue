@@ -13,6 +13,8 @@ const form = useForm({
     email: '',
     password: '',
     password_confirmation: '',
+    // Fuso horário do browser, para "hoje" e as horas baterem certo com o utilizador
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone ?? '',
 });
 
 const submit = () => {

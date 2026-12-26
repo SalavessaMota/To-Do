@@ -56,7 +56,7 @@ function applyFilters() {
  * Alterna o estado de conclusão de uma tarefa
  */
 const toggleTask = (id: number) =>
-    Inertia.post(route('tasks.toggle', id), {}, {
+    Inertia.patch(route('tasks.toggle', id), {}, {
         preserveScroll: true
     })
 

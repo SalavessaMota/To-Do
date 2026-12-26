@@ -14,7 +14,7 @@ it('permite criar uma tarefa válida', function () {
 
     $response = $this->post(route('tasks.store'), [
         'title' => 'Tarefa válida',
-        'due_date' => now()->toDateString(),
+        'due_date' => $user->today(),
         'priority' => 'medium',
     ]);
 
@@ -24,7 +24,7 @@ it('permite criar uma tarefa válida', function () {
 
     expect($task->user_id)->toBe($user->id);
     expect($task->title)->toBe('Tarefa válida');
-    expect($task->due_date)->toBe(now()->toDateString());
+    expect($task->due_date)->toBe($user->today());
     expect($task->priority)->toBe('medium');
 });
 
@@ -34,7 +34,7 @@ it('não permite criar uma tarefa sem título', function () {
     $this->actingAs($user);
 
     $response = $this->post(route('tasks.store'), [
-        'due_date' => now()->toDateString(),
+        'due_date' => $user->today(),
         'priority' => 'low',
     ]);
 

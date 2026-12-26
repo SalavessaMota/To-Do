@@ -2,10 +2,9 @@
 
 namespace Database\Seeders;
 
+use App\Models\Task;
 use App\Models\User;
-// use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\Hash;
 
 class DatabaseSeeder extends Seeder
 {
@@ -14,12 +13,24 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // User::factory(10)->create();
+        $user = User::where('email', 'nunosalavessa@hotmail.com')->first()
+            ?? User::factory()->create([
+                'name' => 'Nuno',
+                'email' => 'nunosalavessa@hotmail.com',
+            ]);
 
-        User::factory()->create([
-            'name' => 'Nuno',
-            'email' => 'nunosalavessa@hotmail.com',
-            'password' => Hash::make('password'),
-        ]);
+        // Tarefas de exemplo, só na primeira vez
+        if ($user->tasks()->exists()) {
+            return;
+        }
+
+        $tasks = Task::factory()->for($user);
+        $today = $user->today();
+
+        $tasks->today($today)->count(3)->create();
+        $tasks->today($today)->allDay()->completed()->create();
+        $tasks->overdue($today)->count(2)->create();
+        $tasks->future($today)->count(4)->create();
+        $tasks->withoutDate()->create();
     }
 }
