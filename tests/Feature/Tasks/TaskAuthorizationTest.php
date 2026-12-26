@@ -43,20 +43,20 @@ it('não deixa outro utilizador alterar a tarefa', function () {
 });
 
 it('não deixa outro utilizador eliminar um anexo', function () {
-    Storage::fake('public');
-    Storage::disk('public')->put('attachments/nota.txt', 'conteúdo');
+    Storage::fake('local');
+    Storage::disk('local')->put('attachments/nota.txt', 'conteúdo');
 
     $file = $this->task->files()->create(['filename' => 'nota.txt', 'path' => 'attachments/nota.txt']);
 
     $this->actingAs($this->intruder)->delete(route('tasks.deleteFile', $file))->assertForbidden();
 
     $this->assertDatabaseHas('task_files', ['id' => $file->id]);
-    Storage::disk('public')->assertExists('attachments/nota.txt');
+    Storage::disk('local')->assertExists('attachments/nota.txt');
 });
 
 it('deixa o dono eliminar um anexo e apaga o ficheiro do disco', function () {
-    Storage::fake('public');
-    Storage::disk('public')->put('attachments/nota.txt', 'conteúdo');
+    Storage::fake('local');
+    Storage::disk('local')->put('attachments/nota.txt', 'conteúdo');
 
     $file = $this->task->files()->create(['filename' => 'nota.txt', 'path' => 'attachments/nota.txt']);
 
@@ -65,5 +65,5 @@ it('deixa o dono eliminar um anexo e apaga o ficheiro do disco', function () {
         ->assertRedirect(route('tasks.edit', $this->task));
 
     $this->assertDatabaseMissing('task_files', ['id' => $file->id]);
-    Storage::disk('public')->assertMissing('attachments/nota.txt');
+    Storage::disk('local')->assertMissing('attachments/nota.txt');
 });

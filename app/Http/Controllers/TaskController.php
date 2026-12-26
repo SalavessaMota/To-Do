@@ -15,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class TaskController extends Controller
 {
@@ -139,7 +140,7 @@ class TaskController extends Controller
     }
 
     /**
-     * Remove uma tarefa específica.
+     * Envia uma tarefa para a reciclagem. Os anexos mantêm-se até à eliminação definitiva.
      */
     public function destroy(Task $task): RedirectResponse
     {
@@ -151,13 +152,36 @@ class TaskController extends Controller
     }
 
     /**
-     * Elimina um ficheiro associado à tarefa.
+     * Recupera uma tarefa da reciclagem.
+     */
+    public function restore(Task $task): RedirectResponse
+    {
+        $this->authorize('restore', $task);
+
+        $task->restore();
+
+        return redirect()->back();
+    }
+
+    /**
+     * Descarrega um anexo. É sempre enviado como download, nunca aberto no browser.
+     */
+    public function downloadFile(TaskFile $file): StreamedResponse
+    {
+        $this->authorize('view', $file);
+
+        abort_unless(Storage::disk(TaskFile::DISK)->exists($file->path), 404);
+
+        return Storage::disk(TaskFile::DISK)->download($file->path, TaskFile::safeName($file->filename));
+    }
+
+    /**
+     * Elimina um ficheiro associado à tarefa (o modelo apaga-o também do disco).
      */
     public function deleteFile(TaskFile $file): RedirectResponse
     {
         $this->authorize('delete', $file);
 
-        Storage::disk('public')->delete($file->path);
         $file->delete();
 
         return redirect()->route('tasks.edit', $file->task_id);
@@ -185,8 +209,8 @@ class TaskController extends Controller
     {
         foreach ($request->file('attachments', []) as $file) {
             $task->files()->create([
-                'filename' => $file->getClientOriginalName(),
-                'path' => $file->store('attachments', 'public'),
+                'filename' => TaskFile::safeName($file->getClientOriginalName(), $file->extension()),
+                'path' => $file->store('attachments', TaskFile::DISK),
             ]);
         }
     }

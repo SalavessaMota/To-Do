@@ -50,6 +50,15 @@ class User extends Authenticatable
         ];
     }
 
+    protected static function booted(): void
+    {
+        // Apagar a conta apaga de vez as tarefas (incluindo as da reciclagem) e os respetivos anexos.
+        // O "cascade" da base de dados não dispara eventos, por isso os ficheiros ficariam no disco.
+        static::deleting(function (User $user): void {
+            $user->tasks()->withTrashed()->lazyById()->each->forceDelete();
+        });
+    }
+
     /**
      * Devolve o fuso horário indicado se o PHP o conhecer; caso contrário, o fuso por omissão.
      * Aceita os nomes antigos (ex.: Asia/Calcutta) que alguns browsers ainda devolvem.

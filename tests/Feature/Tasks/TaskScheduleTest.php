@@ -176,7 +176,7 @@ it('reagenda para dia inteiro quando não vêm horas', function () {
 });
 
 it('valida os anexos ao criar e ao editar', function () {
-    Storage::fake('public');
+    Storage::fake('local');
 
     $tooBig = UploadedFile::fake()->create('grande.pdf', 10241);
 
@@ -209,7 +209,7 @@ it('valida os anexos ao criar e ao editar', function () {
 });
 
 it('rejeita anexos de tipos que o browser executaria', function (string $name, string $mime) {
-    Storage::fake('public');
+    Storage::fake('local');
 
     $task = Task::factory()->for($this->user)->create();
     $file = UploadedFile::fake()->create($name, 5, $mime);
@@ -236,7 +236,7 @@ it('rejeita anexos de tipos que o browser executaria', function (string $name, s
 ]);
 
 it('guarda os anexos ao criar e ao editar', function () {
-    Storage::fake('public');
+    Storage::fake('local');
 
     $this->post(route('tasks.store'), [
         'title' => 'Com anexo',
@@ -256,5 +256,5 @@ it('guarda os anexos ao criar e ao editar', function () {
     $files = $task->files()->get();
 
     expect($files->pluck('filename')->all())->toBe(['recibo.pdf', 'fatura.pdf']);
-    $files->each(fn ($file) => Storage::disk('public')->assertExists($file->path));
+    $files->each(fn ($file) => Storage::disk('local')->assertExists($file->path));
 });

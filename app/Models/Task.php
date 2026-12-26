@@ -6,15 +6,54 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Prunable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 
 class Task extends Model
 {
-    use HasFactory;
+    use HasFactory, Prunable, SoftDeletes;
 
     public const PRIORITIES = ['high', 'medium', 'low'];
+
+    /**
+     * Dias que uma tarefa eliminada fica recuperável antes de ser apagada de vez.
+     */
+    public const TRASH_DAYS = 30;
+
+    /**
+     * Caminhos dos anexos, recolhidos antes da eliminação definitiva e apagados do disco depois dela.
+     *
+     * @var array<int, string>
+     */
+    protected array $filePathsToDelete = [];
+
+    protected static function booted(): void
+    {
+        // Só na eliminação definitiva é que os anexos saem do disco, e só depois de a tarefa
+        // ter sido mesmo apagada: se a eliminação falhar, a tarefa fica com os ficheiros intactos.
+        static::forceDeleting(function (Task $task): void {
+            $task->filePathsToDelete = $task->files()->pluck('path')->all();
+        });
+
+        static::forceDeleted(function (Task $task): void {
+            // Não depende do "cascade" da base de dados para limpar os registos
+            $task->files()->toBase()->delete();
+
+            TaskFile::deleteFromDisk($task->filePathsToDelete);
+            $task->filePathsToDelete = [];
+        });
+    }
+
+    /**
+     * Tarefas na reciclagem há mais de TRASH_DAYS dias (usado por "artisan model:prune").
+     */
+    public function prunable(): Builder
+    {
+        return static::onlyTrashed()->where('deleted_at', '<=', now()->subDays(self::TRASH_DAYS));
+    }
 
     protected $fillable = [
         'user_id',

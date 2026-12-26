@@ -22,6 +22,11 @@ class TaskPolicy
         return $this->owns($user, $task);
     }
 
+    public function restore(User $user, Task $task): bool
+    {
+        return $this->owns($user, $task);
+    }
+
     private function owns(User $user, Task $task): bool
     {
         return (int) $task->user_id === (int) $user->id;

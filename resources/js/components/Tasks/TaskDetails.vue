@@ -12,7 +12,6 @@ import { Button } from '@/components/ui/button';
 interface TaskFile {
     id: number;
     filename: string;
-    path: string;
 }
 
 /**
@@ -98,12 +97,7 @@ const props = defineProps<{ task: Task }>();
                         :key="file.id"
                         class="flex items-center justify-between bg-gray-100 dark:bg-zinc-700 p-2 rounded"
                     >
-                        <a
-                            :href="`/storage/${file.path}`"
-                            class="text-blue-600 dark:text-blue-300 hover:underline"
-                            target="_blank"
-                            download
-                        >
+                        <a :href="route('tasks.files.download', file.id)" class="text-blue-600 dark:text-blue-300 hover:underline">
                             {{ file.filename }}
                         </a>
                     </li>

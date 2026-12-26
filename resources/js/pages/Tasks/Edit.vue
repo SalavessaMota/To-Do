@@ -321,7 +321,7 @@ const handleFileChange = (event: Event) => {
                     <p v-if="existingFiles.length < 1" class="text-sm text-gray-500 mt-1">Não existem anexos nesta tarefa</p>
                     <ul class="space-y-1">
                         <li v-for="file in existingFiles" :key="file.id" class="flex items-center justify-between p-2 bg-gray-100 dark:bg-zinc-800 rounded">
-                            <a :href="`/storage/${file.path}`" class="text-blue-400 hover:underline" target="_blank">
+                            <a :href="route('tasks.files.download', file.id)" class="text-blue-400 hover:underline">
                                 {{ file.filename }}
                             </a>
                             <button type="button" class="text-red-500" @click="deleteFile(file.id)">Eliminar</button>

@@ -124,9 +124,10 @@ it('permite apagar uma tarefa', function () {
 
     $this->actingAs($user);
 
-    $response = $this->delete(route('tasks.destroy', $task));
+    $this->delete(route('tasks.destroy', $task))->assertRedirect();
 
-    $this->assertDatabaseMissing('tasks', [
+    // A tarefa vai para a reciclagem; só é apagada de vez mais tarde
+    $this->assertSoftDeleted('tasks', [
         'id' => $task->id,
     ]);
 });

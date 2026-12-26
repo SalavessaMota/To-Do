@@ -14,7 +14,6 @@ import { Button } from '@/components/ui/button'
 interface TaskFile {
     id: number
     filename: string
-    path: string
 }
 
 interface Task {
@@ -95,13 +94,7 @@ const breadcrumbs: BreadcrumbItem[] = [
                     <h2 class="text-lg font-semibold mb-2">Anexos</h2>
                     <ul class="list-disc list-inside space-y-2">
                         <li v-for="file in task.files" :key="file.id">
-                            <a
-                                :href="`/storage/${file.path}`"
-                                target="_blank"
-                                rel="noopener"
-                                class="text-blue-600 hover:underline"
-                                download
-                            >
+                            <a :href="route('tasks.files.download', file.id)" class="text-blue-600 hover:underline">
                                 {{ file.filename }}
                             </a>
                         </li>

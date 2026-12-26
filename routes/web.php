@@ -18,8 +18,10 @@ Route::middleware(['auth'])->group(function () {
     // Rotas com segmentos fixos antes do resource, para não serem lidas como {task}
     Route::get('/tasks/calendar', [TaskController::class, 'calendar'])->name('tasks.calendar');
     Route::get('/tasks/calendar/events', [TaskController::class, 'events'])->name('tasks.calendar.events');
+    Route::get('/tasks/files/{file}', [TaskController::class, 'downloadFile'])->name('tasks.files.download');
     Route::delete('/tasks/files/{file}', [TaskController::class, 'deleteFile'])->name('tasks.deleteFile');
 
+    Route::patch('/tasks/{task}/restore', [TaskController::class, 'restore'])->withTrashed()->name('tasks.restore');
     Route::patch('/tasks/{task}/toggle', [TaskController::class, 'toggle'])->name('tasks.toggle');
     Route::put('/tasks/{task}/reschedule', [TaskController::class, 'reschedule'])->name('tasks.reschedule');
 

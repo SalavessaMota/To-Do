@@ -26,7 +26,6 @@ const { toast } = useToast()
 interface TaskFile {
     id: number
     filename: string
-    path: string
 }
 
 interface Task {
