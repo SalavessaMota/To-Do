@@ -33,8 +33,18 @@
 <script type="text/javascript">
     // Initialize the service worker
     if ('serviceWorker' in navigator) {
+        // Com o âmbito '.', cada página registava o seu (por exemplo "/tasks/"). Fica um só, na raiz,
+        // e os registos que tenham ficado noutros âmbitos são removidos.
+        navigator.serviceWorker.getRegistrations().then(function (registrations) {
+            registrations.forEach(function (registration) {
+                if (new URL(registration.scope).pathname !== '/') {
+                    registration.unregister();
+                }
+            });
+        });
+
         navigator.serviceWorker.register('/serviceworker.js', {
-            scope: '.'
+            scope: '/'
         }).then(function (registration) {
             // Registration was successful
             console.log('Laravel PWA: ServiceWorker registration successful with scope: ', registration.scope);
