@@ -18,7 +18,8 @@ withDefaults(defineProps<Props>(), {
 <template>
     <AppShell variant="sidebar">
         <AppSidebar />
-        <AppContent variant="sidebar">
+        <!-- min-w-0: sem isto, um conteúdo largo (um gráfico, uma palavra comprida) alarga a página toda -->
+        <AppContent variant="sidebar" class="min-w-0">
             <AppSidebarHeader :breadcrumbs="breadcrumbs" />
             <slot />
             <Toaster />

@@ -2,6 +2,7 @@
 
 use App\Models\Task;
 use App\Models\User;
+use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
     $this->user = User::factory()->create();
@@ -26,6 +27,14 @@ it('devolve só as tarefas do utilizador dentro do intervalo', function () {
 
     expect($response->json('tasks.*.id'))->toBe([$first->id, $last->id]);
     expect($response->json('tasks.0'))->toHaveKey('files');
+});
+
+it('abre a página do calendário sem enviar as tarefas todas', function () {
+    Task::factory()->for($this->user)->count(3)->create();
+
+    $this->get(route('tasks.calendar'))->assertInertia(fn (Assert $page) => $page
+        ->component('Tasks/Calendar')
+        ->missing('tasks'));
 });
 
 it('exige um intervalo válido', function () {

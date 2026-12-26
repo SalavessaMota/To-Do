@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
 import { Button } from '@/components/ui/button';
+import { ref } from 'vue';
+
+const imageMissing = ref(false);
 </script>
 
 <template>
@@ -26,9 +29,13 @@ import { Button } from '@/components/ui/button';
 
         <div class="relative z-20 flex min-h-screen flex-col p-6 text-[#1b1b18] justify-center lg:p-8 dark:text-[#EDEDEC]">
             <div class="duration-750 starting:opacity-0 flex w-full items-center justify-center opacity-100 transition-opacity lg:grow">
-                <main class="flex w-full max-w-[335px] flex-col-reverse overflow-hidden rounded-lg lg:max-w-4xl lg:flex-row bg-white dark:bg-[#101010] shadow-lg">
+                <!-- Sem a imagem, o cartão fica só com a coluna de texto em vez de metade vazia -->
+                <main
+                    class="flex w-full max-w-[335px] flex-col-reverse overflow-hidden rounded-lg lg:flex-row bg-white dark:bg-[#101010] shadow-lg"
+                    :class="imageMissing ? 'lg:max-w-md' : 'lg:max-w-4xl'"
+                >
 
-                    <div class="flex flex-col justify-center p-8 lg:w-1/2">
+                    <div class="flex flex-col justify-center p-8" :class="{ 'lg:w-1/2': !imageMissing }">
                         <h1 class="text-3xl font-bold text-[#1b1b18] dark:text-white mb-4">
                             Bem-vindo ao <span class="font-extrabold">To Do</span>
                         </h1>
@@ -49,20 +56,22 @@ import { Button } from '@/components/ui/button';
                         </ul>
 
                         <div class="flex flex-col sm:flex-row justify-between gap-4">
-                            <Button>
+                            <Button as-child>
                                 <Link :href="route('login')">Entrar</Link>
                             </Button>
-                            <Button>
+                            <Button as-child>
                                 <Link :href="route('register')">Criar conta grátis</Link>
                             </Button>
                         </div>
                     </div>
 
-                    <div class="lg:w-1/2 h-56 lg:h-auto">
+                    <!-- A imagem não faz parte do repositório; se faltar, a coluna não é mostrada -->
+                    <div v-if="!imageMissing" class="lg:w-1/2 h-56 lg:h-auto">
                         <img
                             src="/storage/todoTech.jpg"
-                            alt="To Do illustration"
+                            alt=""
                             class="w-full h-full object-cover"
+                            @error="imageMissing = true"
                         />
                     </div>
                 </main>

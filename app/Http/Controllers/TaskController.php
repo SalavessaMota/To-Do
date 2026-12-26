@@ -25,30 +25,37 @@ class TaskController extends Controller
     public function index(TaskFilterRequest $request): Response
     {
         $filters = $request->filters();
+        $limit = $request->limit();
 
+        // Pede-se uma tarefa a mais do que o limite só para saber se ainda há mais por mostrar
         $tasks = $request->user()->tasks()
             ->when($filters['state'] !== 'all', fn ($query) => $query->where('completed', $filters['state'] === 'completed'))
             ->when($filters['priority'] !== 'all', fn ($query) => $query->where('priority', $filters['priority']))
             ->when($filters['due_date'], fn ($query, $date) => $query->dueOn($date))
             ->withCount('files')
+            ->orderByRaw('due_date is null')
             ->orderBy('due_date')
             ->orderBy('start_time')
+            ->orderBy('id')
+            ->limit($limit + 1)
             ->get();
 
         return Inertia::render('Tasks/Index', [
-            'tasks' => $tasks,
+            'tasks' => $tasks->take($limit)->values(),
             'filters' => $filters,
+            'limit' => $limit,
+            // No limite máximo deixa de se oferecer "Carregar mais": o pedido seguinte seria recusado
+            'hasMore' => $tasks->count() > $limit && $limit < TaskFilterRequest::MAX_LIMIT,
+            'pageSize' => TaskFilterRequest::PAGE_SIZE,
         ]);
     }
 
     /**
-     * Mostra todas as tarefas num formato de calendário.
+     * Página do calendário. As tarefas são pedidas pelo próprio calendário, por intervalo (ver events()).
      */
-    public function calendar(Request $request): Response
+    public function calendar(): Response
     {
-        return Inertia::render('Tasks/Calendar', [
-            'tasks' => $request->user()->tasks()->with('files')->get(),
-        ]);
+        return Inertia::render('Tasks/Calendar');
     }
 
     /**

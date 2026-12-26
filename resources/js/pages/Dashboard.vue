@@ -1,181 +1,130 @@
 <script setup lang="ts">
-/**
- * Importações essenciais
- */
-import { ref } from 'vue'
-import { Head } from '@inertiajs/vue3'
-import { Inertia } from '@inertiajs/inertia'
-import axios from 'axios'
+import DeleteTaskDialog from '@/components/Tasks/DeleteTaskDialog.vue';
+import TaskChart from '@/components/Tasks/TaskChart.vue';
+import TaskListPanel from '@/components/Tasks/TaskListPanel.vue';
+import { Button } from '@/components/ui/button';
+import { useToast } from '@/components/ui/toast/use-toast';
+import { useTaskActions } from '@/composables/useTaskActions';
+import AppLayout from '@/layouts/AppLayout.vue';
+import { useUserToday } from '@/composables/useUserToday';
+import { formatDate } from '@/lib/dates';
+import type { BreadcrumbItem } from '@/types';
+import type { Task } from '@/types/task';
+import { Head, router } from '@inertiajs/vue3';
+import axios from 'axios';
+import { Loader2 } from 'lucide-vue-next';
+import { ref } from 'vue';
 
-/**
- * Componentes reutilizáveis e layout
- */
-import AppLayout from '@/layouts/AppLayout.vue'
-import TaskListPanel from '@/components/Tasks/TaskListPanel.vue'
-import TaskChart from '@/components/Tasks/TaskChart.vue'
-import { Button } from '@/components/ui/button'
-import { Loader2 } from 'lucide-vue-next'
-import { useToast } from '@/components/ui/toast/use-toast'
-import { todayLocal } from '@/lib/dates'
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog'
+const breadcrumbs: BreadcrumbItem[] = [{ title: 'Início', href: '/dashboard' }];
 
-/**
- * Breadcrumbs de navegação
- */
-const breadcrumbs: BreadcrumbItem[] = [
-    { title: 'Início', href: '/dashboard' },
-]
+defineProps<{
+    todayTasks: Task[];
+    uncompletedPastTasks: Task[];
+    futureTasks: Task[];
+    chartData: { date: string; high: number; medium: number; low: number }[];
+}>();
 
-/**
- * Props recebidas do backend
- */
-const props = defineProps<{
-    todayTasks: Task[]
-    uncompletedPastTasks: Task[]
-    futureTasks: Task[]
-    chartData: { date: string; high: number; medium: number; low: number }[]
-}>()
+const { toast } = useToast();
 
-/**
- * Toast para feedback
- */
-const { toast } = useToast()
-
-/**
- * Alternar estado de conclusão da tarefa
- */
-const toggleTask = (id: number) => {
-    Inertia.patch(route('tasks.toggle', id), {}, { preserveScroll: true })
-}
-
-/**
- * Estado do modal de confirmação de eliminação
- */
-const showDeleteModal = ref(false)
-const taskToDelete = ref<number | null>(null)
-
-const openDeleteModal = (id: number) => {
-    taskToDelete.value = id
-    showDeleteModal.value = true
-}
-
-const cancelDelete = () => {
-    taskToDelete.value = null
-    showDeleteModal.value = false
-}
-
-const confirmDelete = () => {
-    toast({
-        title: 'Tarefa eliminada!',
-        description: 'A tarefa foi removida com sucesso da sua lista.',
-    })
-
-    setTimeout(() => {
-        if (taskToDelete.value) {
-            Inertia.delete(route('tasks.destroy', taskToDelete.value), {
-                preserveScroll: true,
-                preserveState: true,
-            })
-        }
-        cancelDelete()
-    }, 2000)
-}
+const { toggleTask, showDeleteModal, deleting, openDeleteModal, cancelDelete, confirmDelete } = useTaskActions();
 
 /**
  * Sugestões baseadas em cidade e interesses
  */
-const city = ref('')
-const interests = ref('')
-const suggestions = ref('')
-const loadingSuggestions = ref(false)
+const city = ref('');
+const interests = ref('');
+const suggestions = ref<string[]>([]);
+const suggestionsError = ref('');
+const loadingSuggestions = ref(false);
 
 async function getSuggestions() {
-    loadingSuggestions.value = true
+    loadingSuggestions.value = true;
+    suggestionsError.value = '';
+
     try {
-        const response = await axios.post('/suggestions', {
+        const response = await axios.post(route('suggestions'), {
             city: city.value,
             interests: interests.value,
-        })
-        suggestions.value = response.data.suggestions
-    } catch (error) {
-        console.error('Erro ao obter sugestões:', error)
-        suggestions.value = 'Erro ao obter sugestões. Tenta novamente mais tarde.'
+        });
+
+        suggestions.value = Array.isArray(response.data.suggestions) ? response.data.suggestions : [];
+    } catch {
+        suggestions.value = [];
+        suggestionsError.value = 'Não foi possível obter sugestões. Tente novamente mais tarde.';
     } finally {
-        loadingSuggestions.value = false
+        loadingSuggestions.value = false;
     }
+}
+
+// Enquanto o servidor devolver avisos misturados com as sugestões, só as frases a sério têm botão
+function canBecomeTask(suggestion: string): boolean {
+    const text = suggestion.toLowerCase();
+
+    return suggestion.length > 10 && !text.includes('aguarde') && !text.includes('dados inseridos');
 }
 
 /**
  * Criar uma nova tarefa a partir de uma sugestão
  */
-async function createTaskFromSuggestion(suggestion: string) {
-    try {
-        toast({
-            title: 'Tarefa adicionada!',
-            description: `"${suggestion}" foi adicionada à sua lista de tarefas.`,
-        })
+const addingSuggestion = ref<string | null>(null);
 
-        setTimeout(() => {
-            Inertia.post(route('tasks.store'), {
-                title: suggestion,
-                due_date: todayLocal(),
-                priority: 'medium',
-            })
-        }, 2000)
-    } catch (error) {
-        console.error('Erro ao criar tarefa:', error)
-        alert('Erro ao criar tarefa.')
-    }
+function createTaskFromSuggestion(suggestion: string) {
+    router.post(
+        route('tasks.store'),
+        { title: suggestion, due_date: userToday, priority: 'medium' },
+        {
+            preserveScroll: true,
+            onStart: () => (addingSuggestion.value = suggestion),
+            // O aviso só aparece depois de a tarefa ter sido mesmo criada
+            onSuccess: () => toast({ title: 'Tarefa adicionada!', description: `"${suggestion}" foi adicionada à sua lista de tarefas.` }),
+            onError: (errors) =>
+                toast({
+                    title: 'Não foi possível adicionar a tarefa.',
+                    description: Object.values(errors)[0],
+                    variant: 'destructive',
+                }),
+            onFinish: () => (addingSuggestion.value = null),
+        },
+    );
 }
 
-// Data de hoje formatada (ex: 28/03)
-const todayFormatted = new Date().toLocaleDateString('pt-PT', {
-    day: '2-digit',
-    month: '2-digit',
-})
+// Data de hoje formatada (ex: 28/03), no fuso horário do perfil
+const userToday = useUserToday();
+const todayFormatted = formatDate(userToday, 'short');
 </script>
 
 <template>
     <Head title="Início" />
 
     <AppLayout :breadcrumbs="breadcrumbs">
-        <div class="flex flex-col gap-6 p-4 rounded-xl h-full flex-1">
+        <div class="flex h-full flex-1 flex-col gap-6 rounded-xl p-4">
+            <h1 class="sr-only">Início</h1>
+
             <!-- Secção principal de tarefas -->
+            <!-- min-w-0: sem isto as colunas da grelha crescem com o conteúdo e a página ganha scroll horizontal -->
             <div class="grid auto-rows-min gap-6 xl:grid-cols-3">
-                <div class="rounded-xl border border-zinc-300 p-4 dark:border-zinc-700">
+                <div class="min-w-0 rounded-xl border border-zinc-300 p-4 dark:border-zinc-700">
                     <TaskListPanel title="Tarefas por concluir (dias anteriores)" :tasks="uncompletedPastTasks" @toggle="toggleTask" @delete="openDeleteModal" />
                 </div>
 
-                <div class="rounded-xl border border-zinc-300 p-4 dark:border-zinc-700">
-                    <TaskListPanel
-                        :title="`Tarefas para hoje (${todayFormatted})`"
-                        :tasks="todayTasks"
-                        @toggle="toggleTask"
-                        @delete="openDeleteModal"
-                    />
+                <div class="min-w-0 rounded-xl border border-zinc-300 p-4 dark:border-zinc-700">
+                    <TaskListPanel :title="`Tarefas para hoje (${todayFormatted})`" :tasks="todayTasks" @toggle="toggleTask" @delete="openDeleteModal" />
                 </div>
 
-                <div class="rounded-xl border border-zinc-300 p-4 dark:border-zinc-700">
+                <div class="min-w-0 rounded-xl border border-zinc-300 p-4 dark:border-zinc-700">
                     <TaskListPanel title="Tarefas futuras" :tasks="futureTasks" @toggle="toggleTask" @delete="openDeleteModal" />
                 </div>
             </div>
 
-            <!-- Gráfico de tarefas (visível apenas em telas md ou maiores) -->
-            <div class="hidden md:flex flex-col items-center justify-center rounded-xl border border-zinc-300 dark:border-zinc-700 p-4 w-full">
-                <h1 class="text-center text-xl font-semibold mb-4">A sua semana</h1>
-                <TaskChart :chartData="props.chartData" />
+            <!-- Gráfico de tarefas da semana -->
+            <div class="flex w-full min-w-0 flex-col items-center justify-center rounded-xl border border-zinc-300 p-4 dark:border-zinc-700">
+                <h2 class="mb-4 text-center text-xl font-semibold">A sua semana</h2>
+                <TaskChart :chart-data="chartData" />
             </div>
 
             <!-- Secção de sugestões personalizadas -->
             <div class="content-center rounded-xl border border-zinc-300 px-4 py-6 dark:border-zinc-700">
-                <h1 class="my-4 text-center text-xl font-semibold">Sem planos para hoje?</h1>
+                <h2 class="my-4 text-center text-xl font-semibold">Sem planos para hoje?</h2>
                 <p class="mb-4 text-center">Descubra as nossas sugestões, feitas à sua medida!</p>
 
                 <form @submit.prevent="getSuggestions" class="mx-auto max-w-md space-y-4">
@@ -187,6 +136,7 @@ const todayFormatted = new Date().toLocaleDateString('pt-PT', {
                             type="text"
                             class="w-full rounded border p-2 dark:bg-zinc-800 dark:text-white"
                             placeholder="Ex: Lisboa"
+                            maxlength="100"
                             required
                         />
                     </div>
@@ -199,21 +149,25 @@ const todayFormatted = new Date().toLocaleDateString('pt-PT', {
                             type="text"
                             class="w-full rounded border p-2 dark:bg-zinc-800 dark:text-white"
                             placeholder="Ex: arte, natureza, comida"
+                            maxlength="255"
                             required
                         />
                     </div>
 
                     <Button type="submit" class="w-full" :disabled="loadingSuggestions">
                         <template v-if="loadingSuggestions">
-                            <Loader2 class="mr-2 h-4 w-4 animate-spin" />
+                            <Loader2 class="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
                             A carregar...
                         </template>
                         <template v-else> Obter sugestões </template>
                     </Button>
+
+                    <p v-if="suggestionsError" role="alert" class="text-center text-sm text-red-600 dark:text-red-500">{{ suggestionsError }}</p>
                 </form>
 
-                <!-- Sugestões apresentadas -->
-                <div v-if="Array.isArray(suggestions) && suggestions.length" class="mt-6 rounded-xl bg-gray-100 p-4 dark:bg-zinc-900">
+                <!-- Sugestões apresentadas. A região aria-live existe sempre, para o leitor de ecrã anunciar o que lá aparecer. -->
+                <div aria-live="polite">
+                <div v-if="suggestions.length" class="mt-6 rounded-xl bg-gray-100 p-4 dark:bg-zinc-900">
                     <h3 class="mb-2 font-semibold">Sugestões para hoje:</h3>
                     <p class="my-2 text-center text-xs italic text-gray-500">
                         As sugestões são geradas automaticamente e podem não ser 100% precisas ou disponíveis na sua cidade.
@@ -223,18 +177,14 @@ const todayFormatted = new Date().toLocaleDateString('pt-PT', {
                         <li
                             v-for="(suggestion, index) in suggestions"
                             :key="index"
-                            class="flex items-center justify-between rounded-xl bg-white p-4 dark:bg-zinc-800"
+                            class="flex items-center justify-between gap-3 rounded-xl bg-white p-4 dark:bg-zinc-800"
                         >
                             <span class="text-gray-800 dark:text-gray-200">{{ suggestion }}</span>
 
                             <Button
-                                v-if="
-                  !suggestion.toLowerCase().includes('erro') &&
-                  !suggestion.toLowerCase().includes('aguarde') &&
-                  !suggestion.toLowerCase().includes('dados inseridos') &&
-                  suggestion.length > 10
-                "
-                                aria-label="Adicionar '{{ suggestion }}' como tarefa"
+                                v-if="canBecomeTask(suggestion)"
+                                :aria-label="`Adicionar '${suggestion}' como tarefa`"
+                                :disabled="addingSuggestion !== null"
                                 @click="createTaskFromSuggestion(suggestion)"
                                 size="sm"
                             >
@@ -243,21 +193,10 @@ const todayFormatted = new Date().toLocaleDateString('pt-PT', {
                         </li>
                     </ul>
                 </div>
+                </div>
             </div>
 
-            <!-- Modal de confirmação de eliminação -->
-            <Dialog v-model:open="showDeleteModal">
-                <DialogContent class="max-w-sm" role="dialog" aria-modal="true" aria-labelledby="delete-dialog-title">
-                    <DialogHeader>
-                        <DialogTitle id="delete-dialog-title">Confirmar eliminação</DialogTitle>
-                        <DialogDescription>Tem a certeza que deseja eliminar esta tarefa?</DialogDescription>
-                    </DialogHeader>
-                    <DialogFooter class="mt-4 flex justify-end space-x-2">
-                        <Button variant="outline" @click="cancelDelete">Cancelar</Button>
-                        <Button variant="destructive" @click="confirmDelete">Eliminar</Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+            <DeleteTaskDialog v-model:open="showDeleteModal" :deleting="deleting" @confirm="confirmDelete" @cancel="cancelDelete" />
         </div>
     </AppLayout>
 </template>

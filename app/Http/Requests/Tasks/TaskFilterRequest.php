@@ -8,6 +8,10 @@ use Illuminate\Validation\Rule;
 
 class TaskFilterRequest extends FormRequest
 {
+    public const PAGE_SIZE = 50;
+
+    public const MAX_LIMIT = 1000;
+
     private const KEYS = ['state', 'priority', 'due_date'];
 
     public function authorize(): bool
@@ -24,7 +28,16 @@ class TaskFilterRequest extends FormRequest
             'state' => ['nullable', Rule::in(['all', 'pending', 'completed'])],
             'priority' => ['nullable', Rule::in(['all', ...Task::PRIORITIES])],
             'due_date' => ['nullable', 'date_format:Y-m-d'],
+            'limit' => ['nullable', 'integer', 'min:1', 'max:'.self::MAX_LIMIT],
         ];
+    }
+
+    /**
+     * Quantas tarefas mostrar. O botão "Carregar mais" pede a mesma lista com um limite maior.
+     */
+    public function limit(): int
+    {
+        return (int) ($this->validated()['limit'] ?? self::PAGE_SIZE);
     }
 
     /**

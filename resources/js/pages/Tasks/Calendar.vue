@@ -1,40 +1,19 @@
 <script setup lang="ts">
-/**
- * Importações de componentes e tipos
- */
-import TasksCalendar from '@/components/Tasks/TasksCalendar.vue'
-import type { BreadcrumbItem } from '@/types'
-import { defineProps } from 'vue'
-import { Head } from '@inertiajs/vue3'
-import AppLayout from '@/layouts/AppLayout.vue'
+import TasksCalendar from '@/components/Tasks/TasksCalendar.vue';
+import AppLayout from '@/layouts/AppLayout.vue';
+import type { BreadcrumbItem } from '@/types';
+import { Head } from '@inertiajs/vue3';
 
-/**
- * Breadcrumbs para navegação da página
- */
-const breadcrumbs: BreadcrumbItem[] = [
-    {
-        title: 'Calendário',
-        href: '/tasks/calendar',
-    },
-]
-
-/**
- * Props recebidas do backend (lista de tarefas)
- */
-const props = defineProps<{
-    tasks: Task[]
-}>()
+const breadcrumbs: BreadcrumbItem[] = [{ title: 'Calendário', href: '/tasks/calendar' }];
 </script>
 
 <template>
-    <!-- Título da página -->
     <Head title="Calendário" />
 
-    <!-- Layout principal da aplicação com navegação -->
     <AppLayout :breadcrumbs="breadcrumbs">
         <div class="container mx-auto">
-            <!-- Componente de calendário com as tarefas -->
-            <TasksCalendar :tasks="tasks" />
+            <!-- O calendário pede as tarefas ao servidor para o intervalo que estiver visível -->
+            <TasksCalendar />
         </div>
     </AppLayout>
 </template>
