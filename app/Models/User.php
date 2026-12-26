@@ -35,6 +35,9 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        // Só interessam ao formulário de sugestões, que os recebe à parte
+        'suggestion_city',
+        'suggestion_interests',
     ];
 
     /**

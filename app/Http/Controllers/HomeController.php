@@ -50,6 +50,11 @@ class HomeController extends Controller
             'uncompletedPastTasks' => $user->tasks()->overdue($today)->withCount('files')->get(),
             'futureTasks' => $user->tasks()->upcoming($today)->withCount('files')->get(),
             'chartData' => array_values($chart),
+            // Última cidade e interesses usados, para o formulário de sugestões vir preenchido
+            'suggestionDefaults' => [
+                'city' => $user->suggestion_city ?? '',
+                'interests' => $user->suggestion_interests ?? '',
+            ],
         ]);
     }
 }

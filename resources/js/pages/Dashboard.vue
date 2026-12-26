@@ -17,11 +17,12 @@ import { ref } from 'vue';
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Início', href: '/dashboard' }];
 
-defineProps<{
+const props = defineProps<{
     todayTasks: Task[];
     uncompletedPastTasks: Task[];
     futureTasks: Task[];
     chartData: { date: string; high: number; medium: number; low: number }[];
+    suggestionDefaults: { city: string; interests: string };
 }>();
 
 const { toast } = useToast();
@@ -31,36 +32,54 @@ const { toggleTask, showDeleteModal, deleting, openDeleteModal, cancelDelete, co
 /**
  * Sugestões baseadas em cidade e interesses
  */
-const city = ref('');
-const interests = ref('');
+// O formulário vem preenchido com a última cidade e os últimos interesses usados
+const city = ref(props.suggestionDefaults.city);
+const interests = ref(props.suggestionDefaults.interests);
 const suggestions = ref<string[]>([]);
-const suggestionsError = ref('');
+const suggestionsMessage = ref('');
+const suggestionsFailed = ref(false);
 const loadingSuggestions = ref(false);
 
+const GENERIC_ERROR = 'Não foi possível obter sugestões. Tente novamente mais tarde.';
+
+// Só se mostra o texto do servidor nas respostas previstas, que vêm em português.
+// Noutros erros (sessão expirada, erro interno) o texto seria uma mensagem técnica em inglês.
+function serverMessage(error: unknown): string | undefined {
+    if (!axios.isAxiosError(error) || ![422, 429, 503].includes(error.response?.status ?? 0)) {
+        return undefined;
+    }
+
+    // Num erro de validação mostra-se o primeiro erro de campo, não o resumo ("... e mais 1 erros")
+    const fieldErrors = error.response?.data?.errors as Record<string, string[]> | undefined;
+    const message = (fieldErrors && Object.values(fieldErrors)[0]?.[0]) ?? error.response?.data?.message;
+
+    return typeof message === 'string' && message !== '' ? message : undefined;
+}
+
+/**
+ * O servidor responde com 200 e a lista (com uma mensagem se vier vazia), ou com um erro
+ * que traz sempre "message": 422 dados inválidos, 429 em período de espera, 503 serviço indisponível.
+ */
 async function getSuggestions() {
     loadingSuggestions.value = true;
-    suggestionsError.value = '';
+    suggestionsMessage.value = '';
+    suggestionsFailed.value = false;
 
     try {
-        const response = await axios.post(route('suggestions'), {
+        const { data } = await axios.post<{ suggestions: string[]; message?: string }>(route('suggestions'), {
             city: city.value,
             interests: interests.value,
         });
 
-        suggestions.value = Array.isArray(response.data.suggestions) ? response.data.suggestions : [];
-    } catch {
+        suggestions.value = data.suggestions;
+        suggestionsMessage.value = data.message ?? '';
+    } catch (error) {
         suggestions.value = [];
-        suggestionsError.value = 'Não foi possível obter sugestões. Tente novamente mais tarde.';
+        suggestionsFailed.value = true;
+        suggestionsMessage.value = serverMessage(error) ?? GENERIC_ERROR;
     } finally {
         loadingSuggestions.value = false;
     }
-}
-
-// Enquanto o servidor devolver avisos misturados com as sugestões, só as frases a sério têm botão
-function canBecomeTask(suggestion: string): boolean {
-    const text = suggestion.toLowerCase();
-
-    return suggestion.length > 10 && !text.includes('aguarde') && !text.includes('dados inseridos');
 }
 
 /**
@@ -162,7 +181,15 @@ const todayFormatted = formatDate(userToday, 'short');
                         <template v-else> Obter sugestões </template>
                     </Button>
 
-                    <p v-if="suggestionsError" role="alert" class="text-center text-sm text-red-600 dark:text-red-500">{{ suggestionsError }}</p>
+                    <!-- Erros a vermelho; avisos (por exemplo, sem sugestões para estes dados) em tom neutro -->
+                    <p
+                        v-if="suggestionsMessage"
+                        :role="suggestionsFailed ? 'alert' : 'status'"
+                        class="text-center text-sm"
+                        :class="suggestionsFailed ? 'text-red-600 dark:text-red-500' : 'text-gray-600 dark:text-gray-400'"
+                    >
+                        {{ suggestionsMessage }}
+                    </p>
                 </form>
 
                 <!-- Sugestões apresentadas. A região aria-live existe sempre, para o leitor de ecrã anunciar o que lá aparecer. -->
@@ -177,12 +204,13 @@ const todayFormatted = formatDate(userToday, 'short');
                         <li
                             v-for="(suggestion, index) in suggestions"
                             :key="index"
-                            class="flex items-center justify-between gap-3 rounded-xl bg-white p-4 dark:bg-zinc-800"
+                            class="flex flex-col gap-3 rounded-xl bg-white p-4 dark:bg-zinc-800 sm:flex-row sm:items-center sm:justify-between"
                         >
-                            <span class="text-gray-800 dark:text-gray-200">{{ suggestion }}</span>
+                            <!-- Em ecrãs estreitos o botão passa para baixo do texto, em vez de o espremer e sair da caixa -->
+                            <span class="min-w-0 break-words text-gray-800 dark:text-gray-200">{{ suggestion }}</span>
 
                             <Button
-                                v-if="canBecomeTask(suggestion)"
+                                class="shrink-0 self-start sm:self-auto"
                                 :aria-label="`Adicionar '${suggestion}' como tarefa`"
                                 :disabled="addingSuggestion !== null"
                                 @click="createTaskFromSuggestion(suggestion)"

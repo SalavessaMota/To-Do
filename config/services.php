@@ -36,5 +36,18 @@ return [
     ],
     'anthropic' => [
         'key' => env('ANTHROPIC_API_KEY'),
+
+        // Modelo usado pelo assistente (sugestões de atividades)
+        'model' => env('ANTHROPIC_MODEL', 'claude-haiku-5-5'),
+
+        // Deixa o modelo pesquisar na web antes de sugerir (mais lento e com custo por pesquisa)
+        'web_search' => (bool) env('ANTHROPIC_WEB_SEARCH', true),
+
+        // Segundos de espera por cada pedido à API (um valor vazio não pode significar "sem limite")
+        'timeout' => (float) (env('ANTHROPIC_TIMEOUT') ?: 25),
+
+        // Tetos diários de pedidos de sugestões, para limitar o custo: por utilizador e no total
+        'daily_limit_per_user' => (int) (env('ANTHROPIC_DAILY_LIMIT_PER_USER') ?: 30),
+        'daily_limit' => (int) (env('ANTHROPIC_DAILY_LIMIT') ?: 300),
     ],
 ];

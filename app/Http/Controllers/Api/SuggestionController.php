@@ -2,89 +2,91 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Contracts\TaskAssistant;
+use App\Exceptions\AssistantUnavailable;
 use App\Http\Controllers\Controller;
-use Claude\Claude3Api\Client as ClaudeClient;
-use Claude\Claude3Api\Config as ClaudeConfig;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Cache;
+use App\Http\Requests\SuggestionRequest;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
+use Symfony\Component\HttpFoundation\Response;
 
 class SuggestionController extends Controller
 {
+    /** Segundos de espera entre pedidos de sugestões do mesmo utilizador. */
+    public const COOLDOWN = 60;
+
+    /** Espera mais curta depois de uma falha de rede ou da API, para se poder tentar outra vez. */
+    public const COOLDOWN_AFTER_FAILURE = 10;
+
+    private const DAY = 86400;
+
     /**
-     * Gera sugestões personalizadas com base na cidade e interesses do utilizador.
+     * Gera sugestões de atividades com base na cidade e nos interesses do utilizador.
+     *
+     * Respostas: 200 com "suggestions" (e "message" quando a lista vem vazia),
+     * 422 dados inválidos, 429 em período de espera ou limite diário (com "retry_after"),
+     * 503 serviço indisponível.
      */
-    public function getSuggestions(Request $request)
+    public function getSuggestions(SuggestionRequest $request, TaskAssistant $assistant): JsonResponse
     {
-        $userId = Auth::id();
-        $cooldownKey = 'cooldown_suggestions_user_' . $userId;
-        $cooldownSeconds = 60;
+        $user = $request->user();
+        $cooldownKey = 'suggestions:'.$user->id;
 
-        // Validação dos dados fornecidos
-        $request->validate([
-            'city'      => 'required|string|max:100',
-            'interests' => 'required|string|max:255',
-        ]);
+        // hit() incrementa de forma atómica: de vários pedidos em simultâneo, só o primeiro passa
+        if (RateLimiter::hit($cooldownKey, self::COOLDOWN) > 1) {
+            $seconds = RateLimiter::availableIn($cooldownKey);
 
-        // Verifica se o utilizador ainda está em período de espera (cooldown)
-        if (Cache::has($cooldownKey)) {
-            $expiresAt = Cache::get($cooldownKey);
-            $remaining = $expiresAt - now()->timestamp;
-
-            return response()->json([
-                'suggestions' => ["⏳ Por favor, aguarde {$remaining} segundos antes de pedir novas sugestões."]
-            ]);
+            return $this->tooManyRequests("Aguarde {$seconds} segundos antes de pedir novas sugestões.", $seconds);
         }
 
-        $city = $request->input('city');
-        $interests = $request->input('interests');
+        // Tetos diários, por utilizador e no total: cada pedido tem custo na API
+        $limits = [
+            'suggestions-day:'.$user->id => (int) config('services.anthropic.daily_limit_per_user'),
+            'suggestions-day:all' => (int) config('services.anthropic.daily_limit'),
+        ];
 
-        $anthropicConfig = new ClaudeConfig(config('services.anthropic.key'));
-        $anthropicClient = new ClaudeClient($anthropicConfig);
+        foreach ($limits as $key => $limit) {
+            if (RateLimiter::hit($key, self::DAY) > $limit) {
+                return $this->tooManyRequests('Foi atingido o limite diário de sugestões. Tente novamente amanhã.', RateLimiter::availableIn($key));
+            }
+        }
+
+        $city = $request->validated('city');
+        $interests = $request->validated('interests');
+
+        // Fica guardado para o formulário vir preenchido da próxima vez
+        $user->forceFill(['suggestion_city' => $city, 'suggestion_interests' => $interests])->save();
 
         try {
-            // Inicia o cooldown para este utilizador
-            Cache::put($cooldownKey, now()->addSeconds($cooldownSeconds)->timestamp, $cooldownSeconds);
+            $suggestions = $assistant->suggestActivities($city, $interests);
+        } catch (AssistantUnavailable $exception) {
+            Log::warning('Sugestões indisponíveis: '.$exception->getMessage(), ['user_id' => $user->id]);
 
-            // Chamada à API do Claude com instruções específicas
-            $response = $anthropicClient->chat([
-                'model'     => 'claude-3-opus-20240229',
-                'maxTokens' => 512,
-                'messages'  => [[
-                    'role'    => 'user',
-                    'content' => "Given I am interested in $interests, search the web and give me a list of 5 suggestions (without any introduction) to do in $city or nearby (within 5 kilometers).
-                                    Make sure the suggestions you give can be done any day.
-                                    Answer in European Portuguese, as a Markdown-style bullet list (e.g., each suggestion starts with -).
-                                    Example of expected answer:
-                                    '
-                                        - Passear na praia de carcavelos.
-                                        - Visitar a Torre de Belém.
-                                    '
-                                    Answer only with the list of suggestions and nothing else.
-                                    Try to answer in short sentences.
-                                    If the mentioned $city and $interests make no sense, please just answer exactly 'Não é possível obter sugestões para os dados inseridos'
-                                    ",
-                ]]
-            ]);
-
-            $text = trim($response->getContent()[0]['text'] ?? '');
-
-            // Converte a resposta num array de sugestões limpas
-            $suggestions = collect(preg_split("/\r\n|\n|\r/", $text))
-                ->map(fn($line) => trim(ltrim($line, '-• ')))
-                ->filter();
+            // Só as falhas de rede ou da API encurtam a espera. Uma recusa ou uma resposta cortada
+            // já foi cobrada, por isso mantém a espera normal.
+            if ($exception->transient) {
+                RateLimiter::clear($cooldownKey);
+                RateLimiter::hit($cooldownKey, self::COOLDOWN_AFTER_FAILURE);
+            }
 
             return response()->json([
-                'suggestions' => $suggestions->values(),
-            ]);
-        } catch (\Exception $e) {
-            // Em caso de erro, regista-o e devolve uma mensagem genérica
-            Log::error("Erro ao gerar sugestões com Claude: " . $e->getMessage());
-
-            return response()->json([
-                'suggestions' => 'Ocorreu um erro ao tentar obter sugestões. Por favor, tenta novamente mais tarde.',
-            ], 500);
+                'message' => 'Não foi possível obter sugestões. Tente novamente mais tarde.',
+            ], Response::HTTP_SERVICE_UNAVAILABLE);
         }
+
+        if ($suggestions === []) {
+            return response()->json([
+                'suggestions' => [],
+                'message' => 'Não foi possível encontrar sugestões para a cidade e os interesses indicados.',
+            ]);
+        }
+
+        return response()->json(['suggestions' => $suggestions]);
+    }
+
+    private function tooManyRequests(string $message, int $retryAfter): JsonResponse
+    {
+        return response()->json(['message' => $message, 'retry_after' => $retryAfter], Response::HTTP_TOO_MANY_REQUESTS);
     }
 }

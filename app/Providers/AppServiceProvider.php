@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Contracts\TaskAssistant;
+use App\Services\AnthropicTaskAssistant;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -11,7 +13,16 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->bind(TaskAssistant::class, function () {
+            $config = config('services.anthropic');
+
+            return new AnthropicTaskAssistant(
+                apiKey: $config['key'],
+                model: $config['model'],
+                webSearch: $config['web_search'],
+                timeout: $config['timeout'],
+            );
+        });
     }
 
     /**
