@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue';
 import { TASK_ROW_STATE } from '@/composables/useTaskActions';
 import type { Task } from '@/types/task';
-import { computed, inject, ref } from 'vue';
+import { CircleCheck } from 'lucide-vue-next';
+import { type Component, computed, inject, ref } from 'vue';
 import TaskItem from './TaskItem.vue';
 
 /**
@@ -11,12 +13,23 @@ import TaskItem from './TaskItem.vue';
  * - isToday: se a secção representa tarefas do dia atual
  * - emptyMessage: texto a mostrar quando não há tarefas
  */
-const props = defineProps<{
-    title: string;
-    tasks: Task[];
-    isToday?: boolean;
-    emptyMessage?: string;
-}>();
+const props = withDefaults(
+    defineProps<{
+        title: string;
+        tasks: Task[];
+        isToday?: boolean;
+        emptyMessage?: string;
+        /** Ícone do estado vazio */
+        emptyIcon?: Component;
+        /** Mostrar a data em cada linha (numa lista agrupada por dia não é preciso) */
+        showDate?: boolean;
+        /** Desenhar o painel como cartão (início) ou como secção simples (lista por dias) */
+        card?: boolean;
+        /** Altura máxima da lista, com scroll próprio; sem ela, a lista cresce com o conteúdo */
+        scroll?: boolean;
+    }>(),
+    { showDate: true, card: false, scroll: false },
+);
 
 // As tarefas a ser eliminadas saem logo da lista, sem esperar pelo servidor (ver useTaskActions)
 const deleting = inject(TASK_ROW_STATE, null)?.deleting;
@@ -68,31 +81,38 @@ function toggle(id: number) {
 </script>
 
 <template>
-    <div class="mx-auto w-full p-6">
-        <!-- Título da secção -->
-        <h2
-            class="mb-4 mt-10 rounded py-2 text-center text-xl font-semibold"
-            :class="isToday ? 'bg-gray-200 text-black dark:bg-gray-700 dark:text-white' : ''"
-        >
-            {{ isToday ? 'HOJE' : title }}
-        </h2>
+    <section :class="card ? 'flex flex-col rounded-xl border border-border bg-card p-4 shadow-sm' : 'flex flex-col'" :aria-label="title">
+        <!-- Cabeçalho: título, número de tarefas e ações do painel -->
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            <h2 class="flex min-w-0 items-center gap-2 text-sm font-semibold" :class="isToday ? 'text-primary' : 'text-foreground'">
+                <span class="truncate">{{ title }}</span>
+                <span
+                    v-if="!hasNoTasks"
+                    class="rounded-full px-2 py-0.5 text-xs font-medium tabular-nums"
+                    :class="isToday ? 'bg-accent text-accent-foreground' : 'bg-muted text-muted-foreground'"
+                >
+                    {{ sortedTasks.length }}
+                    <span class="sr-only">{{ sortedTasks.length === 1 ? 'tarefa' : 'tarefas' }}</span>
+                </span>
+            </h2>
 
-        <!-- Ações do painel (por exemplo, passar todas as atrasadas para hoje); só com tarefas na lista -->
-        <div v-if="$slots.actions && !hasNoTasks" class="mb-3 flex justify-end pr-2">
-            <slot name="actions" />
+            <!-- Ações do painel (por exemplo, passar todas as atrasadas para hoje); só com tarefas na lista -->
+            <div v-if="$slots.actions && !hasNoTasks" class="flex shrink-0">
+                <slot name="actions" />
+            </div>
         </div>
 
-        <!-- Lista de tarefas com scroll. É uma div simples: o ScrollArea não limitava a largura
-             do conteúdo, por isso as linhas compridas saíam do painel e ficavam cortadas. -->
-        <!-- relative: os textos só para leitores de ecrã (sr-only) ficam presos a esta caixa e não esticam a página -->
-        <div class="relative max-h-[625px] overflow-y-auto dark:[color-scheme:dark]">
+        <!-- relative: os textos só para leitores de ecrã (sr-only) ficam presos a esta caixa e não esticam a página.
+             -m-1 p-1: folga para o anel de foco e a sombra das linhas não serem cortados pelo scroll. -->
+        <div class="relative -m-1 p-1" :class="scroll ? 'sm:max-h-[26rem] sm:overflow-y-auto' : ''">
             <!-- As linhas entram, saem e mudam de posição com animação (regras "task-list" em app.css).
                  Sem "appear": ao abrir a página a lista aparece já no sítio, sem animação. -->
-            <TransitionGroup name="task-list" tag="div" class="task-list relative pr-2">
+            <TransitionGroup name="task-list" tag="div" class="task-list relative">
                 <TaskItem
                     v-for="task in sortedTasks"
                     :key="task.id"
                     :task="task"
+                    :show-date="showDate"
                     :is-expanded="expandedTask === task.id"
                     @toggle-expand="toggle"
                     @toggle-complete="(id) => emit('toggle', id)"
@@ -101,9 +121,7 @@ function toggle(id: number) {
             </TransitionGroup>
         </div>
 
-        <!-- Mensagem quando não há tarefas -->
-        <div v-if="hasNoTasks" class="mt-4 text-center text-gray-500">
-            {{ emptyMessage ?? `Não tem ${title.toLowerCase()}.` }}
-        </div>
-    </div>
+        <!-- Sem tarefas -->
+        <EmptyState v-if="hasNoTasks" :icon="emptyIcon ?? CircleCheck" :title="emptyMessage ?? `Não tem ${title.toLowerCase()}.`" compact />
+    </section>
 </template>

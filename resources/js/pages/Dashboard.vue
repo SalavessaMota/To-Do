@@ -1,20 +1,23 @@
 <script setup lang="ts">
+import PageHeader from '@/components/PageHeader.vue';
 import QuickAddTask from '@/components/Tasks/QuickAddTask.vue';
 import TaskChart from '@/components/Tasks/TaskChart.vue';
 import TaskListPanel from '@/components/Tasks/TaskListPanel.vue';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/components/ui/toast/use-toast';
 import { useTaskActions } from '@/composables/useTaskActions';
 import { useUserToday } from '@/composables/useUserToday';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { formatDate } from '@/lib/dates';
-import type { BreadcrumbItem } from '@/types';
+import type { BreadcrumbItem, SharedData } from '@/types';
 import type { Task } from '@/types/task';
-import { Head, router } from '@inertiajs/vue3';
+import { Head, router, usePage } from '@inertiajs/vue3';
 import axios from 'axios';
-import { CalendarCheck, Loader2 } from 'lucide-vue-next';
-import { ref } from 'vue';
+import { CalendarCheck, CalendarClock, CircleAlert, Loader2, Plus, Sparkles, Sun } from 'lucide-vue-next';
+import { computed, ref } from 'vue';
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Início', href: '/dashboard' }];
 
@@ -126,147 +129,216 @@ function createTaskFromSuggestion(suggestion: string) {
 
 // Data de hoje formatada (ex: 28/03), no fuso horário do perfil
 const userToday = useUserToday();
-const todayFormatted = formatDate(userToday, 'short');
+const todayLong = formatDate(userToday, 'full');
+
+// Primeiro nome, para a saudação
+const firstName = computed(() => usePage<SharedData>().props.auth.user.name.trim().split(/\s+/)[0]);
+
+/**
+ * Resumo no topo: o que há para hoje, o que ficou para trás e o que vem a seguir
+ */
+const stats = computed(() => [
+    {
+        label: 'Para hoje',
+        value: props.todayTasks.length,
+        hint:
+            props.todayTasks.length === 0
+                ? 'Nada marcado'
+                : `${props.todayTasks.filter((task) => task.completed).length} de ${props.todayTasks.length} concluídas`,
+        icon: Sun,
+        tone: 'bg-accent text-accent-foreground',
+    },
+    {
+        label: 'Atrasadas',
+        value: props.uncompletedPastTasks.length,
+        hint: props.uncompletedPastTasks.length === 0 ? 'Tudo em dia' : 'De dias anteriores',
+        icon: CircleAlert,
+        tone: props.uncompletedPastTasks.length === 0 ? 'bg-muted text-muted-foreground' : 'bg-destructive/10 text-danger',
+    },
+    {
+        label: 'Próximas',
+        value: props.futureTasks.length,
+        hint: 'Nos próximos dias',
+        icon: CalendarClock,
+        tone: 'bg-muted text-muted-foreground',
+    },
+]);
 </script>
 
 <template>
     <Head title="Início" />
 
     <AppLayout :breadcrumbs="breadcrumbs">
-        <div class="flex h-full flex-1 flex-col gap-6 rounded-xl p-4">
-            <h1 class="sr-only">Início</h1>
+        <div class="flex flex-col gap-6">
+            <!-- Sem botão de nova tarefa aqui: está sempre na barra lateral e, no telemóvel, na barra inferior -->
+            <PageHeader :title="`Olá, ${firstName}`" :description="todayLong" />
+
+            <!-- Resumo em números -->
+            <!-- No telemóvel os três cabem lado a lado, mais compactos e sem a frase de apoio -->
+            <ul class="motion-rise grid grid-cols-3 gap-2 sm:gap-3" aria-label="Resumo">
+                <li
+                    v-for="stat in stats"
+                    :key="stat.label"
+                    class="flex flex-col gap-2 rounded-xl border border-border bg-card p-3 shadow-sm sm:flex-row sm:items-center sm:gap-3 sm:p-4"
+                >
+                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg sm:h-10 sm:w-10" :class="stat.tone">
+                        <component :is="stat.icon" class="h-5 w-5" aria-hidden="true" />
+                    </span>
+                    <p class="min-w-0">
+                        <span class="block text-sm text-muted-foreground">{{ stat.label }}</span>
+                        <span class="flex items-baseline gap-2">
+                            <span class="text-2xl font-semibold tabular-nums text-foreground">{{ stat.value }}</span>
+                            <span class="hidden truncate text-xs text-muted-foreground sm:inline">{{ stat.hint }}</span>
+                        </span>
+                    </p>
+                </li>
+            </ul>
 
             <!-- Criação rápida: uma frase, e o formulário abre preenchido -->
-            <div class="motion-rise rounded-xl border border-zinc-300 p-4 dark:border-zinc-700">
+            <div class="motion-rise rounded-xl border border-border bg-card p-4 shadow-sm">
                 <QuickAddTask />
             </div>
 
-            <!-- Secção principal de tarefas -->
+            <!-- Painéis de tarefas -->
             <!-- min-w-0: sem isto as colunas da grelha crescem com o conteúdo e a página ganha scroll horizontal -->
             <!-- motion-stagger: ao abrir a página os três painéis entram em sequência; o gráfico e as sugestões vêm a seguir -->
-            <div class="motion-stagger grid auto-rows-min gap-6 xl:grid-cols-3">
-                <div class="min-w-0 rounded-xl border border-zinc-300 p-4 dark:border-zinc-700">
+            <div class="motion-stagger grid items-start gap-4 xl:grid-cols-3">
+                <div class="min-w-0">
                     <TaskListPanel
-                        title="Tarefas por concluir (dias anteriores)"
+                        title="Para hoje"
+                        :tasks="todayTasks"
+                        :show-date="false"
+                        is-today
+                        card
+                        scroll
+                        empty-message="Não tem tarefas para hoje."
+                        :empty-icon="Sun"
+                        @toggle="toggleTask"
+                        @delete="deleteTask"
+                    />
+                </div>
+
+                <div class="min-w-0">
+                    <TaskListPanel
+                        title="Atrasadas"
                         :tasks="uncompletedPastTasks"
+                        card
+                        scroll
+                        empty-message="Não tem tarefas atrasadas."
                         @toggle="toggleTask"
                         @delete="deleteTask"
                     >
                         <template #actions>
                             <Button variant="outline" size="sm" :disabled="movingOverdue" @click="moveAllToToday">
-                                <Loader2 v-if="movingOverdue" class="h-4 w-4 animate-spin" aria-hidden="true" />
-                                <CalendarCheck v-else class="h-4 w-4" aria-hidden="true" />
+                                <Loader2 v-if="movingOverdue" class="animate-spin" aria-hidden="true" />
+                                <CalendarCheck v-else aria-hidden="true" />
                                 Passar todas para hoje
                             </Button>
                         </template>
                     </TaskListPanel>
                 </div>
 
-                <div class="min-w-0 rounded-xl border border-zinc-300 p-4 dark:border-zinc-700">
-                    <TaskListPanel :title="`Tarefas para hoje (${todayFormatted})`" :tasks="todayTasks" @toggle="toggleTask" @delete="deleteTask" />
-                </div>
-
-                <div class="min-w-0 rounded-xl border border-zinc-300 p-4 dark:border-zinc-700">
-                    <TaskListPanel title="Tarefas futuras" :tasks="futureTasks" @toggle="toggleTask" @delete="deleteTask" />
+                <div class="min-w-0">
+                    <TaskListPanel
+                        title="Próximas"
+                        :tasks="futureTasks"
+                        card
+                        scroll
+                        empty-message="Não tem tarefas futuras."
+                        :empty-icon="CalendarClock"
+                        @toggle="toggleTask"
+                        @delete="deleteTask"
+                    />
                 </div>
             </div>
 
-            <!-- Gráfico de tarefas da semana -->
-            <div
-                class="motion-rise motion-delay-3 flex w-full min-w-0 flex-col items-center justify-center rounded-xl border border-zinc-300 p-4 dark:border-zinc-700"
-            >
-                <h2 class="mb-4 text-center text-xl font-semibold">A sua semana</h2>
-                <TaskChart :chart-data="chartData" />
-            </div>
+            <div class="grid items-start gap-4 lg:grid-cols-5">
+                <!-- Gráfico de tarefas da semana -->
+                <section
+                    class="motion-rise motion-delay-3 min-w-0 rounded-xl border border-border bg-card p-4 shadow-sm lg:col-span-3"
+                    aria-labelledby="week-title"
+                >
+                    <h2 id="week-title" class="mb-4 text-sm font-semibold">A sua semana</h2>
+                    <TaskChart :chart-data="chartData" />
+                </section>
 
-            <!-- Secção de sugestões personalizadas -->
-            <div class="motion-rise motion-delay-4 content-center rounded-xl border border-zinc-300 px-4 py-6 dark:border-zinc-700">
-                <h2 class="my-4 text-center text-xl font-semibold">Sem planos para hoje?</h2>
-                <p class="mb-4 text-center">Descubra as nossas sugestões, feitas à sua medida!</p>
+                <!-- Sugestões de atividades -->
+                <section
+                    class="motion-rise motion-delay-4 min-w-0 rounded-xl border border-border bg-card p-4 shadow-sm lg:col-span-2"
+                    aria-labelledby="suggestions-title"
+                >
+                    <h2 id="suggestions-title" class="flex items-center gap-2 text-sm font-semibold">
+                        <Sparkles class="h-4 w-4 text-primary" aria-hidden="true" />
+                        Sem planos para hoje?
+                    </h2>
+                    <p class="mb-4 mt-1 text-sm text-muted-foreground">Descubra as nossas sugestões, feitas à sua medida!</p>
 
-                <form @submit.prevent="getSuggestions" class="mx-auto max-w-md space-y-4">
-                    <div>
-                        <label for="city" class="mb-1 block text-sm font-medium text-gray-800 dark:text-gray-300">Cidade</label>
-                        <input
-                            id="city"
-                            v-model="city"
-                            type="text"
-                            class="w-full rounded border p-2 dark:bg-zinc-800 dark:text-white"
-                            placeholder="Ex: Lisboa"
-                            maxlength="100"
-                            required
-                        />
-                    </div>
+                    <form class="space-y-3" @submit.prevent="getSuggestions">
+                        <div class="grid gap-1.5">
+                            <Label for="city">Cidade</Label>
+                            <Input id="city" v-model="city" type="text" placeholder="Ex: Lisboa" maxlength="100" required />
+                        </div>
 
-                    <div>
-                        <label for="interests" class="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Interesses</label>
-                        <input
-                            id="interests"
-                            v-model="interests"
-                            type="text"
-                            class="w-full rounded border p-2 dark:bg-zinc-800 dark:text-white"
-                            placeholder="Ex: arte, natureza, comida"
-                            maxlength="255"
-                            required
-                        />
-                    </div>
+                        <div class="grid gap-1.5">
+                            <Label for="interests">Interesses</Label>
+                            <Input id="interests" v-model="interests" type="text" placeholder="Ex: arte, natureza, comida" maxlength="255" required />
+                        </div>
 
-                    <Button type="submit" class="w-full" :disabled="loadingSuggestions">
-                        <template v-if="loadingSuggestions">
-                            <Loader2 class="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
-                            A carregar...
-                        </template>
-                        <template v-else> Obter sugestões </template>
-                    </Button>
+                        <Button type="submit" variant="secondary" class="w-full" :disabled="loadingSuggestions">
+                            <template v-if="loadingSuggestions">
+                                <Loader2 class="animate-spin" aria-hidden="true" />
+                                A carregar...
+                            </template>
+                            <template v-else> Obter sugestões </template>
+                        </Button>
 
-                    <!-- Erros a vermelho; avisos (por exemplo, sem sugestões para estes dados) em tom neutro -->
-                    <p
-                        v-if="suggestionsMessage"
-                        :role="suggestionsFailed ? 'alert' : 'status'"
-                        class="text-center text-sm"
-                        :class="suggestionsFailed ? 'text-red-600 dark:text-red-500' : 'text-gray-600 dark:text-gray-400'"
-                    >
-                        {{ suggestionsMessage }}
-                    </p>
-                </form>
+                        <!-- Erros a vermelho; avisos (por exemplo, sem sugestões para estes dados) em tom neutro -->
+                        <p
+                            v-if="suggestionsMessage"
+                            :role="suggestionsFailed ? 'alert' : 'status'"
+                            class="text-sm"
+                            :class="suggestionsFailed ? 'text-danger' : 'text-muted-foreground'"
+                        >
+                            {{ suggestionsMessage }}
+                        </p>
+                    </form>
 
-                <!-- Sugestões apresentadas. A região aria-live existe sempre, para o leitor de ecrã anunciar o que lá aparecer. -->
-                <div aria-live="polite">
-                    <!-- Enquanto o pedido corre, cinco blocos ocupam o lugar das sugestões (só visíveis durante o carregamento) -->
-                    <div v-if="loadingSuggestions" class="mt-6 rounded-xl bg-gray-100 p-4 dark:bg-zinc-900" aria-hidden="true">
-                        <Skeleton class="mb-4 h-6 w-48 bg-gray-300 dark:bg-zinc-700" />
-                        <div class="space-y-2">
-                            <Skeleton v-for="row in 5" :key="row" class="h-14 w-full rounded-xl bg-white dark:bg-zinc-800" />
+                    <!-- Sugestões apresentadas. A região aria-live existe sempre, para o leitor de ecrã anunciar o que lá aparecer. -->
+                    <div aria-live="polite">
+                        <!-- Enquanto o pedido corre, cinco blocos ocupam o lugar das sugestões (só visíveis durante o carregamento) -->
+                        <div v-if="loadingSuggestions" class="mt-4 space-y-2" aria-hidden="true">
+                            <Skeleton v-for="row in 5" :key="row" class="h-12 w-full rounded-lg" />
+                        </div>
+                        <div v-else-if="suggestions.length" class="mt-4">
+                            <h3 class="text-sm font-medium">Sugestões para hoje</h3>
+                            <p class="mb-3 mt-0.5 text-xs text-muted-foreground">
+                                As sugestões são geradas automaticamente e podem não ser 100% precisas ou disponíveis na sua cidade.
+                            </p>
+
+                            <ul class="space-y-2">
+                                <li
+                                    v-for="(suggestion, index) in suggestions"
+                                    :key="index"
+                                    class="flex items-center justify-between gap-3 rounded-lg border border-border bg-background p-3"
+                                >
+                                    <span class="min-w-0 break-words text-sm">{{ suggestion }}</span>
+
+                                    <Button
+                                        class="shrink-0"
+                                        variant="outline"
+                                        size="icon"
+                                        :aria-label="`Adicionar '${suggestion}' como tarefa`"
+                                        :title="'Adicionar como tarefa'"
+                                        :disabled="addingSuggestion !== null"
+                                        @click="createTaskFromSuggestion(suggestion)"
+                                    >
+                                        <Plus aria-hidden="true" />
+                                    </Button>
+                                </li>
+                            </ul>
                         </div>
                     </div>
-                    <div v-else-if="suggestions.length" class="mt-6 rounded-xl bg-gray-100 p-4 dark:bg-zinc-900">
-                        <h3 class="mb-2 font-semibold">Sugestões para hoje:</h3>
-                        <p class="my-2 text-center text-xs italic text-gray-500">
-                            As sugestões são geradas automaticamente e podem não ser 100% precisas ou disponíveis na sua cidade.
-                        </p>
-
-                        <ul class="space-y-2">
-                            <li
-                                v-for="(suggestion, index) in suggestions"
-                                :key="index"
-                                class="flex flex-col gap-3 rounded-xl bg-white p-4 dark:bg-zinc-800 sm:flex-row sm:items-center sm:justify-between"
-                            >
-                                <!-- Em ecrãs estreitos o botão passa para baixo do texto, em vez de o espremer e sair da caixa -->
-                                <span class="min-w-0 break-words text-gray-800 dark:text-gray-200">{{ suggestion }}</span>
-
-                                <Button
-                                    class="shrink-0 self-start sm:self-auto"
-                                    :aria-label="`Adicionar '${suggestion}' como tarefa`"
-                                    :disabled="addingSuggestion !== null"
-                                    @click="createTaskFromSuggestion(suggestion)"
-                                    size="sm"
-                                >
-                                    Adicionar como tarefa
-                                </Button>
-                            </li>
-                        </ul>
-                    </div>
-                </div>
+                </section>
             </div>
         </div>
     </AppLayout>

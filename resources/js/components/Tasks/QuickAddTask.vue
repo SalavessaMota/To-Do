@@ -176,7 +176,7 @@ async function parse() {
         </div>
 
         <!-- role="alert": o erro é lido quando aparece -->
-        <p v-else-if="error" id="quick-add-error" class="text-sm text-red-600 dark:text-red-400" role="alert">{{ error }}</p>
+        <p v-else-if="error" id="quick-add-error" class="text-sm text-danger" role="alert">{{ error }}</p>
         <p v-else id="quick-add-hint" class="text-sm text-muted-foreground">
             A IA preenche o formulário; a tarefa só é criada depois de a confirmar.
         </p>

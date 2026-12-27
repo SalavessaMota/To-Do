@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeader from '@/components/PageHeader.vue';
 import TaskForm from '@/components/Tasks/TaskForm.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 import type { BreadcrumbItem } from '@/types';
@@ -10,15 +11,15 @@ const props = defineProps<{
     tags: Tag[];
 }>();
 
-const breadcrumbs: BreadcrumbItem[] = [{ title: 'Editar Tarefa', href: route('tasks.edit', props.task.id) }];
+const breadcrumbs: BreadcrumbItem[] = [{ title: 'Editar tarefa', href: route('tasks.edit', props.task.id) }];
 </script>
 
 <template>
     <Head title="Editar Tarefa" />
 
     <AppLayout :breadcrumbs="breadcrumbs">
-        <div class="mx-auto w-full p-6 md:w-2/3 xl:w-1/2">
-            <h1 class="mb-4 text-2xl font-bold">Editar Tarefa</h1>
+        <div class="flex flex-col gap-6">
+            <PageHeader title="Editar tarefa" />
 
             <TaskForm :task="task" :tags="tags" />
         </div>

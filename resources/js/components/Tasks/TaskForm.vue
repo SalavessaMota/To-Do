@@ -453,310 +453,327 @@ function submit() {
 </script>
 
 <template>
-    <form @submit.prevent="submit" class="flex flex-col gap-6">
-        <!-- Título -->
-        <div class="grid gap-2">
-            <Label for="title">Título</Label>
-            <Input id="title" type="text" v-model="form.title" placeholder="Digite o título da tarefa" required />
-            <InputError :message="form.errors.title" />
-        </div>
-
-        <!-- Notas -->
-        <div class="grid gap-2">
-            <Label for="notes">Notas</Label>
-            <Textarea ref="notesField" id="notes" v-model="form.notes" placeholder="Notas (opcional)" rows="3" />
-            <InputError :message="form.errors.notes" />
-        </div>
-
-        <!-- Data -->
-        <div class="grid gap-2">
-            <Label id="due_date_label" for="due_date">Data para Realização</Label>
-            <div class="flex gap-2">
-                <Popover v-model:open="dateOpen">
-                    <PopoverTrigger as-child>
-                        <!-- aria-labelledby junta o rótulo e o texto do botão, para a data escolhida também ser lida -->
+    <!-- Duas colunas em ecrãs largos: à esquerda o conteúdo da tarefa, à direita quando e como -->
+    <form @submit.prevent="submit" class="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
+        <div class="flex min-w-0 flex-col gap-5">
+            <section class="flex flex-col gap-5 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5">
+                <!-- Título -->
+                <div class="grid gap-2">
+                    <Label for="title">Título</Label>
+                    <Input id="title" type="text" v-model="form.title" placeholder="Digite o título da tarefa" required />
+                    <InputError :message="form.errors.title" />
+                </div>
+                <!-- Notas -->
+                <div class="grid gap-2">
+                    <Label for="notes">Notas</Label>
+                    <Textarea ref="notesField" id="notes" v-model="form.notes" placeholder="Notas (opcional)" rows="3" />
+                    <InputError :message="form.errors.notes" />
+                </div>
+            </section>
+            <section class="flex flex-col gap-5 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5">
+                <!-- Subtarefas -->
+                <div class="grid gap-2">
+                    <!-- Durante o envio a lista fica bloqueada: no fim é substituída pela que o servidor devolve -->
+                    <p id="subtasks_label" class="text-sm font-medium leading-none">Subtarefas</p>
+                    <ul v-if="form.subtasks.length > 0" class="grid gap-2" aria-labelledby="subtasks_label">
+                        <li v-for="(subtask, index) in form.subtasks" :key="subtask.key" class="flex items-center gap-2">
+                            <input
+                                v-model="subtask.completed"
+                                type="checkbox"
+                                :disabled="form.processing"
+                                class="h-4 w-4 shrink-0 rounded border-input accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                :aria-label="`Subtarefa ${index + 1} concluída`"
+                            />
+                            <!-- Enter acrescenta uma linha a seguir, em vez de enviar o formulário -->
+                            <Input
+                                :id="`subtask-${subtask.key}`"
+                                v-model="subtask.title"
+                                type="text"
+                                maxlength="255"
+                                placeholder="O que há a fazer"
+                                :disabled="form.processing"
+                                :aria-label="`Subtarefa ${index + 1}`"
+                                @keydown.enter.prevent="!$event.isComposing && addSubtask(index)"
+                            />
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                :disabled="form.processing"
+                                :aria-label="`Remover a subtarefa ${index + 1}`"
+                                @click="removeSubtask(index)"
+                            >
+                                <X class="h-4 w-4" aria-hidden="true" />
+                            </Button>
+                        </li>
+                    </ul>
+                    <div>
                         <Button
-                            id="due_date"
+                            id="add-subtask"
                             type="button"
                             variant="outline"
-                            class="w-full justify-start text-left font-normal"
-                            aria-labelledby="due_date_label due_date"
+                            size="sm"
+                            :disabled="form.processing || form.subtasks.length >= MAX_SUBTASKS"
+                            @click="addSubtask()"
                         >
-                            <CalendarIcon class="mr-2 h-4 w-4" aria-hidden="true" />
-                            {{ form.due_date ? formatDate(form.due_date, 'long') : 'Escolha uma data' }}
+                            <Plus class="h-4 w-4" aria-hidden="true" />
+                            Adicionar subtarefa
                         </Button>
-                    </PopoverTrigger>
-                    <PopoverContent class="w-auto p-2">
-                        <!-- prevent-deselect: clicar no dia já escolhido não o apaga (para isso existe o botão X) -->
-                        <Calendar v-model="dateValue" :min-value="minDate" :week-starts-on="1" locale="pt-PT" prevent-deselect />
-                    </PopoverContent>
-                </Popover>
-                <Button v-if="form.due_date" type="button" variant="ghost" size="icon" aria-label="Limpar data" @click="form.due_date = ''">
-                    <X class="h-4 w-4" aria-hidden="true" />
-                </Button>
-            </div>
-            <InputError :message="form.errors.due_date" />
-        </div>
-
-        <!-- Horas -->
-        <!-- items-start: a mensagem de erro de um dos campos não desalinha o outro -->
-        <div class="grid items-start gap-6 sm:grid-cols-2">
-            <div class="grid gap-2">
-                <Label for="start_time">Hora de Início</Label>
-                <div class="flex gap-2">
-                    <Input id="start_time" type="time" v-model="form.start_time" class="dark:[color-scheme:dark]" />
-                    <Button
-                        v-if="form.start_time"
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        aria-label="Limpar hora de início"
-                        @click="form.start_time = ''"
-                    >
-                        <X class="h-4 w-4" aria-hidden="true" />
-                    </Button>
+                    </div>
+                    <InputError :message="subtaskErrors" />
                 </div>
-                <InputError :message="form.errors.start_time" />
-            </div>
-
-            <div class="grid gap-2">
-                <Label for="end_time">Hora de Término</Label>
-                <div class="flex gap-2">
-                    <Input id="end_time" type="time" v-model="form.end_time" class="dark:[color-scheme:dark]" />
-                    <Button
-                        v-if="form.end_time"
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        aria-label="Limpar hora de término"
-                        @click="form.end_time = ''"
-                    >
-                        <X class="h-4 w-4" aria-hidden="true" />
-                    </Button>
+            </section>
+            <section class="flex flex-col gap-5 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5">
+                <!-- Anexos existentes (só na edição) -->
+                <div v-if="isEditing" class="grid gap-2">
+                    <p class="text-sm font-medium leading-none">Anexos</p>
+                    <p v-if="existingFiles.length < 1" class="text-sm text-muted-foreground">Não existem anexos nesta tarefa</p>
+                    <ul v-else class="space-y-1">
+                        <li
+                            v-for="file in existingFiles"
+                            :key="file.id"
+                            class="flex items-center justify-between gap-3 rounded-lg border border-border bg-background px-3 py-2 text-sm"
+                        >
+                            <a :href="route('tasks.files.download', file.id)" class="min-w-0 truncate font-medium text-primary hover:underline">
+                                {{ file.filename }}
+                            </a>
+                            <button
+                                type="button"
+                                class="shrink-0 text-danger hover:underline"
+                                :aria-label="`Eliminar o anexo ${file.filename}`"
+                                @click="deleteFile(file.id)"
+                            >
+                                Eliminar
+                            </button>
+                        </li>
+                    </ul>
                 </div>
-                <InputError :message="form.errors.end_time" />
-            </div>
-        </div>
-
-        <!-- Repetição -->
-        <div class="grid items-start gap-6 sm:grid-cols-2">
-            <div class="grid gap-2">
-                <Label for="recurrence">Repetir</Label>
-                <Select v-model="form.recurrence">
-                    <SelectTrigger id="recurrence" class="w-full sm:w-[180px]">
-                        <SelectValue placeholder="Não repete" />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectGroup>
-                            <SelectItem value="none">Não repete</SelectItem>
-                            <SelectItem v-for="option in RECURRENCE_ORDER" :key="option" :value="option">{{ RECURRENCES[option] }}</SelectItem>
-                        </SelectGroup>
-                    </SelectContent>
-                </Select>
-                <InputError :message="form.errors.recurrence" />
-            </div>
-
-            <!-- Só para tarefas que se repetem -->
-            <div v-if="form.recurrence !== 'none'" class="grid gap-2">
-                <Label for="recurrence_until">Repetir até (opcional)</Label>
-                <div class="flex gap-2">
-                    <!-- Sem "min": uma data anterior à da tarefa recebe a mensagem da aplicação, não o balão de validação do browser -->
-                    <Input id="recurrence_until" type="date" v-model="form.recurrence_until" />
-                    <Button
-                        v-if="form.recurrence_until"
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        aria-label="Limpar a data de fim da repetição"
-                        @click="clearRecurrenceUntil"
-                    >
-                        <X class="h-4 w-4" aria-hidden="true" />
-                    </Button>
+                <!-- Novos anexos -->
+                <div class="grid gap-2">
+                    <Label for="attachments">{{ isEditing ? 'Novos Anexos' : 'Anexos' }}</Label>
+                    <Input :key="fileInputKey" id="attachments" type="file" multiple :accept="ACCEPTED_FILES" @change="handleFileChange" />
+                    <p class="text-sm text-muted-foreground">Imagens, PDF, Office, txt, csv ou zip. Até 10 ficheiros de 10 MB cada.</p>
+                    <InputError v-for="message in attachmentErrors" :key="message" :message="message" />
                 </div>
-                <InputError :message="form.errors.recurrence_until" />
-            </div>
-            <p v-if="form.recurrence !== 'none'" class="text-sm text-muted-foreground sm:col-span-2">
-                Ao concluir a tarefa, é criada a ocorrência seguinte, com as mesmas etiquetas e subtarefas.
-            </p>
+            </section>
         </div>
 
-        <!-- Lembrete -->
-        <div class="grid gap-2">
-            <Label for="reminder">Lembrete</Label>
-            <Select v-model="form.reminder">
-                <SelectTrigger id="reminder" class="w-full sm:w-[180px]">
-                    <SelectValue placeholder="Sem lembrete" />
-                </SelectTrigger>
-                <SelectContent>
-                    <SelectGroup>
-                        <SelectItem value="none">Sem lembrete</SelectItem>
-                        <SelectItem v-for="reminder in REMINDERS" :key="reminder.minutes" :value="String(reminder.minutes)">{{
-                            reminder.label
-                        }}</SelectItem>
-                    </SelectGroup>
-                </SelectContent>
-            </Select>
-            <p v-if="form.reminder !== 'none'" class="text-sm text-muted-foreground">
-                {{ form.start_time ? 'Conta a partir da hora de início.' : 'Sem hora de início, a tarefa conta como às 09:00.' }}
-                <!-- Sem link: sair daqui a meio de uma tarefa abria o aviso de alterações por guardar -->
-                Chega por email e, se as tiver ativado em Definições, por notificação.
-            </p>
-            <InputError :message="(form.errors as Record<string, string>).remind_minutes_before" />
-        </div>
+        <div class="flex min-w-0 flex-col gap-5">
+            <section class="flex flex-col gap-5 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5">
+                <h2 class="text-sm font-semibold">Quando</h2>
+                <!-- Data -->
+                <div class="grid gap-2">
+                    <Label id="due_date_label" for="due_date">Data para Realização</Label>
+                    <div class="flex gap-2">
+                        <Popover v-model:open="dateOpen">
+                            <PopoverTrigger as-child>
+                                <!-- aria-labelledby junta o rótulo e o texto do botão, para a data escolhida também ser lida -->
+                                <Button
+                                    id="due_date"
+                                    type="button"
+                                    variant="outline"
+                                    class="min-w-0 flex-1 justify-start overflow-hidden text-left font-normal"
+                                    aria-labelledby="due_date_label due_date"
+                                >
+                                    <CalendarIcon class="mr-2 h-4 w-4" aria-hidden="true" />
+                                    {{ form.due_date ? formatDate(form.due_date, 'long') : 'Escolha uma data' }}
+                                </Button>
+                            </PopoverTrigger>
+                            <PopoverContent class="w-auto p-2">
+                                <!-- prevent-deselect: clicar no dia já escolhido não o apaga (para isso existe o botão X) -->
+                                <Calendar v-model="dateValue" :min-value="minDate" :week-starts-on="1" locale="pt-PT" prevent-deselect />
+                            </PopoverContent>
+                        </Popover>
+                        <Button v-if="form.due_date" type="button" variant="ghost" size="icon" aria-label="Limpar data" @click="form.due_date = ''">
+                            <X class="h-4 w-4" aria-hidden="true" />
+                        </Button>
+                    </div>
+                    <InputError :message="form.errors.due_date" />
+                </div>
+                <!-- Horas -->
+                <!-- items-start: a mensagem de erro de um dos campos não desalinha o outro -->
+                <!-- Lado a lado só quando a coluna tem largura para isso: entre lg e 2xl a coluna da direita é estreita -->
+                <div class="grid items-start gap-5 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2">
+                    <div class="grid gap-2">
+                        <Label for="start_time">Hora de Início</Label>
+                        <div class="flex gap-2">
+                            <Input id="start_time" type="time" v-model="form.start_time" />
+                            <Button
+                                v-if="form.start_time"
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                aria-label="Limpar hora de início"
+                                @click="form.start_time = ''"
+                            >
+                                <X class="h-4 w-4" aria-hidden="true" />
+                            </Button>
+                        </div>
+                        <InputError :message="form.errors.start_time" />
+                    </div>
 
-        <!-- Prioridade -->
-        <div class="grid gap-2">
-            <Label for="priority">Prioridade</Label>
-            <Select v-model="form.priority">
-                <SelectTrigger id="priority" class="w-[180px]">
-                    <SelectValue placeholder="Defina a prioridade" />
-                </SelectTrigger>
-                <SelectContent>
-                    <SelectGroup>
-                        <SelectItem v-for="priority in PRIORITY_ORDER" :key="priority" :value="priority">
-                            {{ PRIORITIES[priority].label }}
-                        </SelectItem>
-                    </SelectGroup>
-                </SelectContent>
-            </Select>
-            <InputError :message="form.errors.priority" />
-        </div>
+                    <div class="grid gap-2">
+                        <Label for="end_time">Hora de Término</Label>
+                        <div class="flex gap-2">
+                            <Input id="end_time" type="time" v-model="form.end_time" />
+                            <Button
+                                v-if="form.end_time"
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                aria-label="Limpar hora de término"
+                                @click="form.end_time = ''"
+                            >
+                                <X class="h-4 w-4" aria-hidden="true" />
+                            </Button>
+                        </div>
+                        <InputError :message="form.errors.end_time" />
+                    </div>
+                </div>
+                <!-- Repetição -->
+                <!-- Lado a lado só quando a coluna tem largura para isso: entre lg e 2xl a coluna da direita é estreita -->
+                <div class="grid items-start gap-5 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2">
+                    <div class="grid gap-2">
+                        <Label for="recurrence">Repetir</Label>
+                        <Select v-model="form.recurrence">
+                            <SelectTrigger id="recurrence">
+                                <SelectValue placeholder="Não repete" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectGroup>
+                                    <SelectItem value="none">Não repete</SelectItem>
+                                    <SelectItem v-for="option in RECURRENCE_ORDER" :key="option" :value="option">{{
+                                        RECURRENCES[option]
+                                    }}</SelectItem>
+                                </SelectGroup>
+                            </SelectContent>
+                        </Select>
+                        <InputError :message="form.errors.recurrence" />
+                    </div>
 
-        <!-- Subtarefas -->
-        <div class="grid gap-2">
-            <!-- Durante o envio a lista fica bloqueada: no fim é substituída pela que o servidor devolve -->
-            <p id="subtasks_label" class="text-sm font-medium leading-none">Subtarefas</p>
-            <ul v-if="form.subtasks.length > 0" class="grid gap-2" aria-labelledby="subtasks_label">
-                <li v-for="(subtask, index) in form.subtasks" :key="subtask.key" class="flex items-center gap-2">
-                    <input
-                        v-model="subtask.completed"
-                        type="checkbox"
-                        :disabled="form.processing"
-                        class="h-4 w-4 shrink-0 rounded border-gray-400 accent-green-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:[color-scheme:dark]"
-                        :aria-label="`Subtarefa ${index + 1} concluída`"
-                    />
-                    <!-- Enter acrescenta uma linha a seguir, em vez de enviar o formulário -->
-                    <Input
-                        :id="`subtask-${subtask.key}`"
-                        v-model="subtask.title"
-                        type="text"
-                        maxlength="255"
-                        placeholder="O que há a fazer"
-                        :disabled="form.processing"
-                        :aria-label="`Subtarefa ${index + 1}`"
-                        @keydown.enter.prevent="!$event.isComposing && addSubtask(index)"
-                    />
-                    <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        :disabled="form.processing"
-                        :aria-label="`Remover a subtarefa ${index + 1}`"
-                        @click="removeSubtask(index)"
-                    >
-                        <X class="h-4 w-4" aria-hidden="true" />
-                    </Button>
-                </li>
-            </ul>
-            <div>
-                <Button
-                    id="add-subtask"
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    :disabled="form.processing || form.subtasks.length >= MAX_SUBTASKS"
-                    @click="addSubtask()"
-                >
-                    <Plus class="h-4 w-4" aria-hidden="true" />
-                    Adicionar subtarefa
-                </Button>
-            </div>
-            <InputError :message="subtaskErrors" />
-        </div>
-
-        <!-- Etiquetas -->
-        <div class="grid gap-2">
-            <p id="tags_label" class="text-sm font-medium leading-none">Etiquetas</p>
-            <div v-if="availableTags.length > 0" class="flex flex-wrap gap-2" role="group" aria-labelledby="tags_label">
-                <!-- A escolha não depende só da cor: há o visto e aria-pressed -->
-                <button
-                    v-for="tag in availableTags"
-                    :key="tag.id"
-                    type="button"
-                    class="inline-flex max-w-full items-center gap-1 rounded-full border px-3 py-1 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                    :class="
-                        form.tags.includes(tag.id)
-                            ? [tagStyle(tag.color).chip, 'border-transparent']
-                            : 'border-input text-muted-foreground hover:bg-accent'
-                    "
-                    :aria-pressed="form.tags.includes(tag.id)"
-                    @click="toggleTag(tag.id)"
-                >
-                    <Check v-if="form.tags.includes(tag.id)" class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span class="truncate">{{ tag.name }}</span>
-                </button>
-            </div>
-            <p class="text-sm text-muted-foreground">
-                <template v-if="availableTags.length === 0">Ainda não tem etiquetas. </template>
-                <Link :href="route('tags.index')" class="underline underline-offset-4 hover:text-foreground">
-                    {{ availableTags.length === 0 ? 'Criar etiquetas' : 'Gerir etiquetas' }}
-                </Link>
-            </p>
-            <InputError :message="tagErrors" />
-        </div>
-
-        <!-- Estado (só na edição) -->
-        <div v-if="isEditing" class="grid gap-2">
-            <Label for="completed">Estado</Label>
-            <Select v-model="completedValue">
-                <SelectTrigger id="completed" class="w-[180px]">
-                    <SelectValue placeholder="Defina o estado" />
-                </SelectTrigger>
-                <SelectContent>
-                    <SelectGroup>
-                        <SelectItem value="false">Pendente</SelectItem>
-                        <SelectItem value="true">Concluída</SelectItem>
-                    </SelectGroup>
-                </SelectContent>
-            </Select>
-            <InputError :message="form.errors.completed" />
-        </div>
-
-        <!-- Anexos existentes (só na edição) -->
-        <div v-if="isEditing" class="grid gap-2">
-            <p class="text-sm font-medium leading-none">Anexos</p>
-            <p v-if="existingFiles.length < 1" class="mt-1 text-sm text-gray-500">Não existem anexos nesta tarefa</p>
-            <ul v-else class="space-y-1">
-                <li v-for="file in existingFiles" :key="file.id" class="flex items-center justify-between rounded bg-gray-100 p-2 dark:bg-zinc-800">
-                    <a :href="route('tasks.files.download', file.id)" class="text-blue-600 hover:underline dark:text-blue-400">
-                        {{ file.filename }}
-                    </a>
-                    <button
-                        type="button"
-                        class="text-red-500 hover:underline"
-                        :aria-label="`Eliminar o anexo ${file.filename}`"
-                        @click="deleteFile(file.id)"
-                    >
-                        Eliminar
-                    </button>
-                </li>
-            </ul>
-        </div>
-
-        <!-- Novos anexos -->
-        <div class="grid gap-2">
-            <Label for="attachments">{{ isEditing ? 'Novos Anexos' : 'Anexos' }}</Label>
-            <Input :key="fileInputKey" id="attachments" type="file" multiple :accept="ACCEPTED_FILES" @change="handleFileChange" />
-            <p class="text-sm text-muted-foreground">Imagens, PDF, Office, txt, csv ou zip. Até 10 ficheiros de 10 MB cada.</p>
-            <InputError v-for="message in attachmentErrors" :key="message" :message="message" />
+                    <!-- Só para tarefas que se repetem -->
+                    <div v-if="form.recurrence !== 'none'" class="grid gap-2">
+                        <Label for="recurrence_until">Repetir até (opcional)</Label>
+                        <div class="flex gap-2">
+                            <!-- Sem "min": uma data anterior à da tarefa recebe a mensagem da aplicação, não o balão de validação do browser -->
+                            <Input id="recurrence_until" type="date" v-model="form.recurrence_until" />
+                            <Button
+                                v-if="form.recurrence_until"
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                aria-label="Limpar a data de fim da repetição"
+                                @click="clearRecurrenceUntil"
+                            >
+                                <X class="h-4 w-4" aria-hidden="true" />
+                            </Button>
+                        </div>
+                        <InputError :message="form.errors.recurrence_until" />
+                    </div>
+                    <p v-if="form.recurrence !== 'none'" class="text-sm text-muted-foreground sm:col-span-2 lg:col-span-1 2xl:col-span-2">
+                        Ao concluir a tarefa, é criada a ocorrência seguinte, com as mesmas etiquetas e subtarefas.
+                    </p>
+                </div>
+                <!-- Lembrete -->
+                <div class="grid gap-2">
+                    <Label for="reminder">Lembrete</Label>
+                    <Select v-model="form.reminder">
+                        <SelectTrigger id="reminder">
+                            <SelectValue placeholder="Sem lembrete" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectGroup>
+                                <SelectItem value="none">Sem lembrete</SelectItem>
+                                <SelectItem v-for="reminder in REMINDERS" :key="reminder.minutes" :value="String(reminder.minutes)">{{
+                                    reminder.label
+                                }}</SelectItem>
+                            </SelectGroup>
+                        </SelectContent>
+                    </Select>
+                    <p v-if="form.reminder !== 'none'" class="text-sm text-muted-foreground">
+                        {{ form.start_time ? 'Conta a partir da hora de início.' : 'Sem hora de início, a tarefa conta como às 09:00.' }}
+                        <!-- Sem link: sair daqui a meio de uma tarefa abria o aviso de alterações por guardar -->
+                        Chega por email e, se as tiver ativado em Definições, por notificação.
+                    </p>
+                    <InputError :message="(form.errors as Record<string, string>).remind_minutes_before" />
+                </div>
+            </section>
+            <section class="flex flex-col gap-5 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5">
+                <h2 class="text-sm font-semibold">Organização</h2>
+                <!-- Prioridade -->
+                <div class="grid gap-2">
+                    <Label for="priority">Prioridade</Label>
+                    <Select v-model="form.priority">
+                        <SelectTrigger id="priority">
+                            <SelectValue placeholder="Defina a prioridade" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectGroup>
+                                <SelectItem v-for="priority in PRIORITY_ORDER" :key="priority" :value="priority">
+                                    {{ PRIORITIES[priority].label }}
+                                </SelectItem>
+                            </SelectGroup>
+                        </SelectContent>
+                    </Select>
+                    <InputError :message="form.errors.priority" />
+                </div>
+                <!-- Estado (só na edição) -->
+                <div v-if="isEditing" class="grid gap-2">
+                    <Label for="completed">Estado</Label>
+                    <Select v-model="completedValue">
+                        <SelectTrigger id="completed">
+                            <SelectValue placeholder="Defina o estado" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectGroup>
+                                <SelectItem value="false">Pendente</SelectItem>
+                                <SelectItem value="true">Concluída</SelectItem>
+                            </SelectGroup>
+                        </SelectContent>
+                    </Select>
+                    <InputError :message="form.errors.completed" />
+                </div>
+                <!-- Etiquetas -->
+                <div class="grid gap-2">
+                    <p id="tags_label" class="text-sm font-medium leading-none">Etiquetas</p>
+                    <div v-if="availableTags.length > 0" class="flex flex-wrap gap-2" role="group" aria-labelledby="tags_label">
+                        <!-- A escolha não depende só da cor: há o visto e aria-pressed -->
+                        <button
+                            v-for="tag in availableTags"
+                            :key="tag.id"
+                            type="button"
+                            class="inline-flex max-w-full items-center gap-1 rounded-full border px-3 py-1 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                            :class="
+                                form.tags.includes(tag.id)
+                                    ? [tagStyle(tag.color).chip, 'border-transparent']
+                                    : 'border-input text-muted-foreground hover:bg-accent'
+                            "
+                            :aria-pressed="form.tags.includes(tag.id)"
+                            @click="toggleTag(tag.id)"
+                        >
+                            <Check v-if="form.tags.includes(tag.id)" class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                            <span class="truncate">{{ tag.name }}</span>
+                        </button>
+                    </div>
+                    <p class="text-sm text-muted-foreground">
+                        <template v-if="availableTags.length === 0">Ainda não tem etiquetas. </template>
+                        <Link :href="route('tags.index')" class="underline underline-offset-4 hover:text-foreground">
+                            {{ availableTags.length === 0 ? 'Criar etiquetas' : 'Gerir etiquetas' }}
+                        </Link>
+                    </p>
+                    <InputError :message="tagErrors" />
+                </div>
+            </section>
         </div>
 
         <!-- Ações -->
-        <div class="mt-4 flex gap-4">
-            <Button variant="secondary" class="flex-1" as-child>
+        <!-- Fica colada ao fundo do ecrã: guardar está sempre à mão, por comprido que o formulário seja.
+             No telemóvel fica acima da barra de navegação inferior. -->
+        <div class="sticky bottom-16 z-10 flex gap-3 rounded-xl border border-border bg-card p-3 shadow-md min-[769px]:bottom-4 lg:col-span-2">
+            <Button variant="outline" class="flex-1 sm:flex-none" as-child>
                 <Link :href="route('tasks.index')" prefetch>Ir para as tarefas</Link>
             </Button>
-            <Button type="submit" class="flex-1" :disabled="form.processing">
+            <Button type="submit" class="flex-1 sm:ml-auto sm:flex-none sm:px-8" :disabled="form.processing">
                 <!-- Só visível enquanto o pedido corre -->
                 <LoaderCircle v-if="form.processing" class="h-4 w-4 animate-spin" aria-hidden="true" />
                 {{ isEditing ? 'Atualizar Tarefa' : 'Guardar tarefa' }}

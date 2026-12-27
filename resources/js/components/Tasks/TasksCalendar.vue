@@ -45,7 +45,10 @@ function toEvent(task: Task): EventInput {
         allDay: !task.start_time,
         // Uma tarefa de dia inteiro ocupa um só dia: pode ser arrastada, mas não esticada
         durationEditable: !!task.start_time,
-        color: priorityOf(task.priority).hex,
+        // Fundo suave na cor da prioridade (o '33' é a opacidade) e margem na cor cheia: os eventos
+        // distinguem-se sem abafarem o resto da página
+        backgroundColor: priorityOf(task.priority).hex + '33',
+        borderColor: priorityOf(task.priority).hex,
         extendedProps: { task },
     };
 }
@@ -125,13 +128,15 @@ const isNarrow = window.matchMedia('(max-width: 639px)').matches;
  */
 const calendarOptions: CalendarOptions = {
     plugins: [dayGridPlugin, interactionPlugin, timeGridPlugin, listPlugin],
-    initialView: 'timeGridWeek',
+    // No telemóvel a grelha da semana fica ilegível: abre-se em lista
+    initialView: isNarrow ? 'listWeek' : 'timeGridWeek',
     views: isNarrow ? { timeGridWeek: { dayHeaderFormat: { weekday: 'narrow', day: 'numeric' } } } : {},
     slotLabelInterval: '01:00',
     slotMinTime: '00:00:00',
     slotMaxTime: '24:00:00',
     expandRows: true,
-    height: '100%',
+    // Altura fixa em relação ao ecrã, com scroll próprio dentro da grelha
+    height: '72vh',
     headerToolbar: {
         left: 'prev,next today',
         center: 'title',
@@ -172,22 +177,22 @@ const calendarOptions: CalendarOptions = {
 </script>
 
 <template>
-    <div class="flex h-screen flex-col">
-        <div class="flex-grow p-6">
+    <div class="flex flex-col">
+        <div class="rounded-xl border border-border bg-card p-3 shadow-sm sm:p-4">
             <FullCalendar :options="calendarOptions">
                 <!-- O conteúdo do evento é um template Vue, por isso o título é sempre tratado como texto -->
                 <template #eventContent="arg">
                     <div
                         v-if="arg.view.type === 'dayGridMonth'"
-                        class="text-sm text-black"
+                        class="truncate text-xs text-foreground"
                         :style="{ backgroundColor: arg.event.backgroundColor, padding: '2px 4px', borderRadius: '4px' }"
                     >
-                        <span v-if="taskOf(arg.event).start_time" class="mr-1 text-xs font-bold text-black"
+                        <span v-if="taskOf(arg.event).start_time" class="mr-1 text-xs font-semibold"
                             >{{ formatTime(taskOf(arg.event).start_time) }} -
                         </span>
-                        <strong>{{ eventLabel(arg.event) }}</strong>
+                        <span class="font-medium">{{ eventLabel(arg.event) }}</span>
                     </div>
-                    <div v-else class="ml-1 p-1 font-bold">{{ eventLabel(arg.event) }}</div>
+                    <div v-else class="px-1.5 py-1 text-xs font-medium leading-snug text-foreground">{{ eventLabel(arg.event) }}</div>
                 </template>
             </FullCalendar>
         </div>
@@ -205,59 +210,79 @@ const calendarOptions: CalendarOptions = {
 </template>
 
 <style>
-/* Estilos personalizados para o modo escuro do FullCalendar */
-.dark .fc .fc-list {
-    background-color: #292929 !important;
-    color: black !important;
-}
-
-.dark .fc-list-cushion .fc-list-day {
-    background-color: #121212 !important;
-    color: #f3f4f6 !important;
-}
-
-.dark .fc .fc-list-event {
-    border-color: #4b5563 !important;
-    color: white !important;
-}
-
-.dark .fc .fc-list-event:hover {
-    color: black !important;
-}
-
-/* Estilos gerais do calendário */
-.fc-theme-standard {
-    --fc-event-border-color: black;
-    --fc-event-text-color: black;
+/*
+ * O FullCalendar é pintado com as cores do tema da aplicação (variáveis de app.css),
+ * por isso acompanha o modo claro e o escuro sem regras à parte.
+ */
+.fc {
+    --fc-border-color: hsl(var(--border));
+    --fc-page-bg-color: hsl(var(--card));
+    --fc-neutral-bg-color: hsl(var(--muted));
+    --fc-neutral-text-color: hsl(var(--muted-foreground));
+    --fc-today-bg-color: hsl(var(--accent));
+    --fc-now-indicator-color: hsl(var(--primary));
+    --fc-list-event-hover-bg-color: hsl(var(--accent));
+    --fc-button-text-color: hsl(var(--foreground));
+    --fc-button-bg-color: hsl(var(--background));
+    --fc-button-border-color: hsl(var(--input));
+    --fc-button-hover-bg-color: hsl(var(--accent));
+    --fc-button-hover-border-color: hsl(var(--input));
+    --fc-button-active-bg-color: hsl(var(--primary));
+    --fc-button-active-border-color: hsl(var(--primary));
+    --fc-event-text-color: hsl(var(--foreground));
+    font-size: 0.875rem;
 }
 
 .fc-event {
     overflow: clip;
 }
 
-.fc-header-toolbar {
+/* Margem esquerda mais grossa, na cor da prioridade */
+.fc .fc-timegrid-event,
+.fc .fc-daygrid-block-event {
+    border-width: 0 0 0 3px;
+    border-radius: 0.375rem;
+}
+
+.fc .fc-header-toolbar {
     margin-bottom: 1rem;
-    padding: 0.5rem;
-    gap: 1rem;
+    gap: 0.75rem;
     flex-wrap: wrap;
 }
 
-.fc-toolbar-title {
-    font-size: 1.25rem;
+.fc .fc-toolbar-title {
+    font-size: 1.125rem;
     font-weight: 600;
+    letter-spacing: -0.01em;
 }
 
 .fc .fc-button {
-    background-color: #1e293b;
-    border: none;
-    color: white;
-    padding: 0.4rem 0.75rem;
-    border-radius: 0.375rem;
-    transition: background-color 0.2s ease;
+    padding: 0.375rem 0.75rem;
+    border-radius: calc(var(--radius) - 2px);
+    font-size: 0.875rem;
+    font-weight: 500;
+    text-transform: none;
+    box-shadow: none;
+    transition:
+        background-color 0.15s ease,
+        color 0.15s ease;
 }
 
 .fc .fc-button:hover {
-    background-color: #334155;
+    color: hsl(var(--accent-foreground));
+}
+
+/* A vista escolhida fica com a cor de marca */
+.fc .fc-button-primary:not(:disabled).fc-button-active,
+.fc .fc-button-primary:not(:disabled):active {
+    color: hsl(var(--primary-foreground));
+}
+
+.fc .fc-button-primary:disabled {
+    background-color: hsl(var(--muted));
+    border-color: hsl(var(--border));
+    color: hsl(var(--muted-foreground));
+    opacity: 1;
 }
 
 /* Foco do teclado nas cores da aplicação, em vez do brilho azul de origem do FullCalendar */
@@ -271,6 +296,40 @@ const calendarOptions: CalendarOptions = {
 .fc .fc-button:focus-visible {
     outline: 2px solid hsl(var(--ring));
     outline-offset: 2px;
+}
+
+.fc .fc-col-header-cell-cushion,
+.fc .fc-list-day-cushion {
+    padding: 0.5rem;
+    font-weight: 600;
+    color: hsl(var(--foreground));
+}
+
+.fc .fc-daygrid-day-number,
+.fc .fc-timegrid-slot-label-cushion,
+.fc .fc-timegrid-axis-cushion {
+    color: hsl(var(--muted-foreground));
+}
+
+/* O dia de hoje tem o número na cor de marca */
+.fc .fc-day-today .fc-daygrid-day-number,
+.fc .fc-day-today .fc-col-header-cell-cushion {
+    color: hsl(var(--accent-foreground));
+}
+
+.fc .fc-list-event-title,
+.fc .fc-list-event-time {
+    color: hsl(var(--foreground));
+}
+
+.fc .fc-list-empty {
+    background-color: transparent;
+    color: hsl(var(--muted-foreground));
+}
+
+.fc .fc-scrollgrid {
+    border-radius: var(--radius);
+    overflow: hidden;
 }
 
 .fc-timegrid-slot-minor {

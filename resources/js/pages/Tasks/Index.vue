@@ -1,18 +1,22 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue';
+import PageHeader from '@/components/PageHeader.vue';
 import QuickAddTask from '@/components/Tasks/QuickAddTask.vue';
 import TaskListPanel from '@/components/Tasks/TaskListPanel.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useTaskActions } from '@/composables/useTaskActions';
 import { useUserToday } from '@/composables/useUserToday';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { currentWeekDays, formatDate } from '@/lib/dates';
 import { PRIORITIES, PRIORITY_ORDER } from '@/lib/priority';
+import type { BreadcrumbItem } from '@/types';
 import type { Tag, Task, TaskFilters } from '@/types/task';
 import { Head, Link, router } from '@inertiajs/vue3';
-import { ClipboardPen, LoaderCircle } from 'lucide-vue-next';
-import { computed, reactive, ref } from 'vue';
+import { ClipboardList, LoaderCircle, Search, SearchX, SlidersHorizontal } from 'lucide-vue-next';
+import { computed, onMounted, reactive, ref } from 'vue';
 
 const props = defineProps<{
     tasks: Task[];
@@ -22,6 +26,8 @@ const props = defineProps<{
     hasMore: boolean;
     pageSize: number;
 }>();
+
+const breadcrumbs: BreadcrumbItem[] = [{ title: 'Tarefas', href: '/tasks' }];
 
 const NO_DATE = 'Sem data';
 
@@ -42,6 +48,29 @@ const filters = reactive({
 const tagParam = (tag: string | number | null) => (tag && tag !== 'all' ? tag : '');
 
 const { toggleTask, deleteTask } = useTaskActions();
+
+// No telemóvel os filtros (além da pesquisa) começam recolhidos; o botão mostra quantos estão ativos
+const filtersOpen = ref(false);
+const activeFilters = computed(
+    // A data de hoje é o ponto de partida da lista, não uma escolha do utilizador: não conta
+    () =>
+        [filters.state !== 'all', filters.priority !== 'all', filters.tag !== 'all', filters.due_date !== '' && filters.due_date !== today].filter(
+            Boolean,
+        ).length,
+);
+
+// A faixa dos dias tem scroll horizontal em ecrãs estreitos: o dia escolhido fica à vista ao abrir a página
+const dayStrip = ref<HTMLElement | null>(null);
+
+onMounted(() => {
+    const strip = dayStrip.value;
+    const selected = strip?.querySelector<HTMLElement>('[aria-pressed="true"]');
+
+    // Só o scroll horizontal da faixa: scrollIntoView também mexeria no scroll da página
+    if (strip && selected) {
+        strip.scrollLeft = selected.offsetLeft - (strip.clientWidth - selected.offsetWidth) / 2;
+    }
+});
 
 /**
  * Submete os filtros via Inertia
@@ -126,142 +155,180 @@ function groupTitle(date: string): string {
 <template>
     <Head title="Tarefas" />
 
-    <AppLayout>
-        <!-- Cabeçalho -->
-        <div class="p-6">
-            <div class="mx-auto my-5 flex flex-col justify-start sm:flex-row">
-                <h1 class="mr-3 text-3xl font-bold">As minhas tarefas</h1>
-                <Button as-child>
-                    <Link :href="route('tasks.create')" prefetch><ClipboardPen class="mr-2 h-4 w-4" aria-hidden="true" /> Nova Tarefa</Link>
-                </Button>
-            </div>
+    <AppLayout :breadcrumbs="breadcrumbs">
+        <div class="flex flex-col gap-6">
+            <!-- Sem botão de nova tarefa aqui: está sempre na barra lateral e, no telemóvel, na barra inferior -->
+            <PageHeader title="Tarefas" description="Pesquise, filtre e organize o que tem para fazer." />
 
             <!-- Criação rápida: uma frase, e o formulário abre preenchido -->
-            <div class="mb-6 max-w-2xl">
+            <div class="rounded-xl border border-border bg-card p-4 shadow-sm">
                 <QuickAddTask />
             </div>
 
-            <!-- Filtros -->
-            <form @submit.prevent="applyFilters" class="mb-6 mt-3 flex flex-col gap-4 sm:flex-row sm:flex-wrap">
-                <div class="flex flex-col">
-                    <label for="filter-q" class="mb-1 text-sm font-medium text-gray-700 dark:text-gray-300">Pesquisar</label>
-                    <!-- type="search": Enter aplica os filtros e o campo traz o seu próprio botão de limpar -->
-                    <Input
-                        id="filter-q"
-                        type="search"
-                        v-model="filters.q"
-                        maxlength="100"
-                        placeholder="Título ou notas"
-                        class="w-full sm:w-[220px]"
-                    />
+            <!-- Pesquisa e filtros -->
+            <form class="rounded-xl border border-border bg-card p-4 shadow-sm" @submit.prevent="applyFilters">
+                <!-- A pesquisa ocupa a primeira linha inteira; os filtros repartem a segunda -->
+                <div id="task-filters" class="grid gap-3 sm:grid-cols-2" :class="tags.length > 0 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'">
+                    <div class="grid gap-1.5 sm:col-span-2" :class="tags.length > 0 ? 'lg:col-span-4' : 'lg:col-span-3'">
+                        <Label for="filter-q">Pesquisar</Label>
+                        <div class="relative">
+                            <Search
+                                class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                            <!-- type="search": Enter aplica os filtros e o campo traz o seu próprio botão de limpar -->
+                            <Input id="filter-q" v-model="filters.q" type="search" maxlength="100" placeholder="Título ou notas" class="pl-9" />
+                        </div>
+                        <!-- No telemóvel os restantes filtros ficam recolhidos, para as tarefas aparecerem logo -->
+                        <button
+                            type="button"
+                            class="inline-flex items-center gap-1.5 self-start rounded-md py-1 text-sm font-medium text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:hidden"
+                            :aria-expanded="filtersOpen"
+                            aria-controls="task-filters"
+                            @click="filtersOpen = !filtersOpen"
+                        >
+                            <SlidersHorizontal class="h-4 w-4" aria-hidden="true" />
+                            {{ filtersOpen ? 'Esconder filtros' : 'Mais filtros' }}
+                            <span v-if="!filtersOpen && activeFilters > 0" class="rounded-full bg-accent px-1.5 text-xs text-accent-foreground">
+                                {{ activeFilters }}
+                                <span class="sr-only">{{ activeFilters === 1 ? 'filtro ativo' : 'filtros ativos' }}</span>
+                            </span>
+                        </button>
+                    </div>
+
+                    <div class="gap-1.5" :class="filtersOpen ? 'grid' : 'hidden sm:grid'">
+                        <Label for="filter-state">Estado</Label>
+                        <Select v-model="filters.state">
+                            <SelectTrigger id="filter-state"><SelectValue placeholder="Todos os estados" /></SelectTrigger>
+                            <SelectContent>
+                                <SelectGroup>
+                                    <SelectItem value="all">Todos</SelectItem>
+                                    <SelectItem value="pending">Pendentes</SelectItem>
+                                    <SelectItem value="completed">Concluídas</SelectItem>
+                                </SelectGroup>
+                            </SelectContent>
+                        </Select>
+                    </div>
+
+                    <div class="gap-1.5" :class="filtersOpen ? 'grid' : 'hidden sm:grid'">
+                        <Label for="filter-priority">Prioridade</Label>
+                        <Select v-model="filters.priority">
+                            <SelectTrigger id="filter-priority"><SelectValue placeholder="Todas as prioridades" /></SelectTrigger>
+                            <SelectContent>
+                                <SelectGroup>
+                                    <SelectItem value="all">Todas</SelectItem>
+                                    <SelectItem v-for="priority in PRIORITY_ORDER" :key="priority" :value="priority">
+                                        {{ PRIORITIES[priority].label }}
+                                    </SelectItem>
+                                </SelectGroup>
+                            </SelectContent>
+                        </Select>
+                    </div>
+
+                    <!-- Só aparece a quem já criou etiquetas -->
+                    <div v-if="tags.length > 0" class="gap-1.5" :class="filtersOpen ? 'grid' : 'hidden sm:grid'">
+                        <Label for="filter-tag">Etiqueta</Label>
+                        <Select v-model="filters.tag">
+                            <SelectTrigger id="filter-tag"><SelectValue placeholder="Todas as etiquetas" /></SelectTrigger>
+                            <SelectContent>
+                                <SelectGroup>
+                                    <SelectItem value="all">Todas</SelectItem>
+                                    <SelectItem v-for="tag in tags" :key="tag.id" :value="String(tag.id)">{{ tag.name }}</SelectItem>
+                                </SelectGroup>
+                            </SelectContent>
+                        </Select>
+                    </div>
+
+                    <div class="gap-1.5" :class="filtersOpen ? 'grid' : 'hidden sm:grid'">
+                        <Label for="filter-due-date">Data</Label>
+                        <Input id="filter-due-date" v-model="filters.due_date" type="date" />
+                    </div>
                 </div>
 
-                <div class="flex flex-col">
-                    <label for="filter-state" class="mb-1 text-sm font-medium text-gray-700 dark:text-gray-300">Estado</label>
-                    <Select v-model="filters.state">
-                        <SelectTrigger id="filter-state" class="w-[180px]"><SelectValue placeholder="Todos os estados" /></SelectTrigger>
-                        <SelectContent>
-                            <SelectGroup>
-                                <SelectItem value="all">Todos</SelectItem>
-                                <SelectItem value="pending">Pendentes</SelectItem>
-                                <SelectItem value="completed">Concluídas</SelectItem>
-                            </SelectGroup>
-                        </SelectContent>
-                    </Select>
-                </div>
+                <div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+                    <!-- Filtros rápidos por dia desta semana -->
+                    <!-- No telemóvel a faixa desliza com o dedo, sem barra de scroll visível; em ecrãs maiores os dias mudam de linha -->
+                    <div
+                        ref="dayStrip"
+                        class="-mx-1 flex min-w-0 items-center gap-1 overflow-x-auto px-1 py-1 [scrollbar-width:none] sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden"
+                        role="group"
+                        aria-label="Dias desta semana"
+                    >
+                        <button
+                            v-for="day in daysOfWeek"
+                            :key="day.date"
+                            type="button"
+                            class="shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                            :class="[
+                                filters.due_date === day.date
+                                    ? 'border-primary bg-primary text-primary-foreground'
+                                    : 'border-border bg-background text-muted-foreground hover:bg-accent hover:text-accent-foreground',
+                                day.isToday && filters.due_date !== day.date ? 'border-primary text-primary' : '',
+                            ]"
+                            :aria-pressed="filters.due_date === day.date"
+                            @click="showDay(day.date)"
+                        >
+                            {{ day.label }}
+                        </button>
+                        <button
+                            type="button"
+                            class="shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                            :class="
+                                filters.due_date === ''
+                                    ? 'border-primary bg-primary text-primary-foreground'
+                                    : 'border-border bg-background text-muted-foreground hover:bg-accent hover:text-accent-foreground'
+                            "
+                            :aria-pressed="filters.due_date === ''"
+                            @click="showDay('')"
+                        >
+                            Mostrar todos os dias
+                        </button>
+                    </div>
 
-                <div class="flex flex-col">
-                    <label for="filter-priority" class="mb-1 text-sm font-medium text-gray-700 dark:text-gray-300">Prioridade</label>
-                    <Select v-model="filters.priority">
-                        <SelectTrigger id="filter-priority" class="w-[180px]"><SelectValue placeholder="Todas as prioridades" /></SelectTrigger>
-                        <SelectContent>
-                            <SelectGroup>
-                                <SelectItem value="all">Todas</SelectItem>
-                                <SelectItem v-for="priority in PRIORITY_ORDER" :key="priority" :value="priority">
-                                    {{ PRIORITIES[priority].label }}
-                                </SelectItem>
-                            </SelectGroup>
-                        </SelectContent>
-                    </Select>
-                </div>
-
-                <div class="flex flex-col">
-                    <label for="filter-due-date" class="mb-1 text-sm font-medium text-gray-700 dark:text-gray-300">Data de Vencimento</label>
-                    <Input id="filter-due-date" type="date" v-model="filters.due_date" class="w-[180px] border p-2 dark:bg-black dark:text-white" />
-                </div>
-
-                <!-- Só aparece a quem já criou etiquetas -->
-                <div v-if="tags.length > 0" class="flex flex-col">
-                    <label for="filter-tag" class="mb-1 text-sm font-medium text-gray-700 dark:text-gray-300">Etiqueta</label>
-                    <Select v-model="filters.tag">
-                        <SelectTrigger id="filter-tag" class="w-[180px]"><SelectValue placeholder="Todas as etiquetas" /></SelectTrigger>
-                        <SelectContent>
-                            <SelectGroup>
-                                <SelectItem value="all">Todas</SelectItem>
-                                <SelectItem v-for="tag in tags" :key="tag.id" :value="String(tag.id)">{{ tag.name }}</SelectItem>
-                            </SelectGroup>
-                        </SelectContent>
-                    </Select>
-                </div>
-
-                <div class="flex flex-col justify-between gap-3 sm:flex-row">
-                    <Button type="submit" variant="secondary" class="mt-auto">Aplicar</Button>
-                    <Button type="button" variant="outline" class="mt-auto" @click="resetFilters">Limpar</Button>
+                    <div class="flex shrink-0 gap-2">
+                        <Button type="button" variant="ghost" @click="resetFilters">Limpar</Button>
+                        <Button type="submit">Aplicar</Button>
+                    </div>
                 </div>
             </form>
-        </div>
 
-        <!-- Filtros rápidos por dia -->
-        <div class="mb-10 mt-14 flex flex-col justify-between gap-3">
-            <div class="mx-auto flex flex-col items-center gap-2 overflow-x-auto px-6 lg:flex-row">
-                <!-- No modo escuro o dia escolhido inverte as cores: preto sobre fundo escuro não se distinguia -->
-                <Button
-                    v-for="day in daysOfWeek"
-                    :key="day.date"
-                    @click="showDay(day.date)"
-                    variant="outline"
-                    :aria-pressed="filters.due_date === day.date"
-                    :class="[
-                        filters.due_date === day.date
-                            ? 'bg-black text-white hover:bg-black hover:text-white dark:bg-white dark:text-black dark:hover:bg-white dark:hover:text-black'
-                            : 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-white',
-                        day.isToday ? 'border-black font-semibold dark:border-gray-300' : 'border-gray-300 dark:border-none',
-                    ]"
-                >
-                    {{ day.label }}
-                </Button>
-            </div>
+            <!-- Tarefas agrupadas por dia -->
+            <div class="flex flex-col gap-6">
+                <TaskListPanel
+                    v-for="group in groupedTasks"
+                    :key="group.date"
+                    :title="group.date === today ? `Hoje · ${groupTitle(group.date)}` : groupTitle(group.date)"
+                    :is-today="group.date === today"
+                    :tasks="group.tasks"
+                    :show-date="false"
+                    empty-message="Sem tarefas neste dia."
+                    @toggle="toggleTask"
+                    @delete="deleteTask"
+                />
 
-            <Button variant="outline" class="mx-auto mt-3" @click="showDay('')">Mostrar todos os dias</Button>
-        </div>
+                <!-- Estado vazio -->
+                <div v-if="tasks.length === 0" class="rounded-xl border border-dashed border-border">
+                    <EmptyState
+                        :icon="props.filters.q ? SearchX : ClipboardList"
+                        :title="
+                            props.filters.q
+                                ? `Não foram encontradas tarefas com &quot;${props.filters.q}&quot;.`
+                                : 'Não há tarefas para os filtros escolhidos.'
+                        "
+                    >
+                        <Button as-child>
+                            <Link :href="route('tasks.create')">Criar uma tarefa</Link>
+                        </Button>
+                    </EmptyState>
+                </div>
 
-        <!-- Listagem de tarefas agrupadas -->
-        <div class="mx-auto flex w-full flex-col md:w-2/3 xl:w-1/2">
-            <TaskListPanel
-                v-for="group in groupedTasks"
-                :key="group.date"
-                :title="groupTitle(group.date)"
-                :is-today="group.date === today"
-                :tasks="group.tasks"
-                @toggle="toggleTask"
-                @delete="deleteTask"
-            />
-
-            <!-- Estado vazio -->
-            <div v-if="tasks.length === 0" class="px-6 py-10 text-center text-gray-500">
-                <p v-if="props.filters.q">Não foram encontradas tarefas com "{{ props.filters.q }}".</p>
-                <p v-else>Não há tarefas para os filtros escolhidos.</p>
-                <Button class="mt-4" as-child>
-                    <Link :href="route('tasks.create')">Criar uma tarefa</Link>
-                </Button>
-            </div>
-
-            <!-- Mais tarefas -->
-            <div v-if="hasMore" class="flex justify-center px-6 pb-10">
-                <Button variant="outline" :disabled="loadingMore" @click="loadMore">
-                    <LoaderCircle v-if="loadingMore" class="h-4 w-4 animate-spin" aria-hidden="true" />
-                    Carregar mais
-                </Button>
+                <!-- Mais tarefas -->
+                <div v-if="hasMore" class="flex justify-center">
+                    <Button variant="outline" :disabled="loadingMore" @click="loadMore">
+                        <LoaderCircle v-if="loadingMore" class="animate-spin" aria-hidden="true" />
+                        Carregar mais
+                    </Button>
+                </div>
             </div>
         </div>
     </AppLayout>
