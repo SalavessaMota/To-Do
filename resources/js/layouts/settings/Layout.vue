@@ -61,7 +61,7 @@ const currentPath = page.props.ziggy?.location ? new URL(page.props.ziggy.locati
 
             <!-- Cada bloco da página (o formulário, a zona de eliminar a conta) fica no seu cartão -->
             <section
-                class="min-w-0 max-w-2xl flex-1 space-y-5 [&>*]:rounded-xl [&>*]:border [&>*]:border-border [&>*]:bg-card [&>*]:p-4 [&>*]:shadow-sm sm:[&>*]:p-6"
+                class="min-w-0 max-w-3xl flex-1 space-y-5 [&>*]:rounded-xl [&>*]:border [&>*]:border-border [&>*]:bg-card [&>*]:p-4 [&>*]:shadow-sm sm:[&>*]:p-5"
             >
                 <slot />
             </section>

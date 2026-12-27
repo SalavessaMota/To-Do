@@ -454,7 +454,11 @@ function submit() {
 
 <template>
     <!-- Duas colunas em ecrãs largos: à esquerda o conteúdo da tarefa, à direita quando e como -->
-    <form @submit.prevent="submit" class="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
+    <!-- A margem de scroll evita que um campo focado pelo teclado fique escondido atrás da barra de ações -->
+    <form
+        @submit.prevent="submit"
+        class="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start [&_:is(input,button,textarea)]:scroll-mb-28"
+    >
         <div class="flex min-w-0 flex-col gap-5">
             <section class="flex flex-col gap-5 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5">
                 <!-- Título -->

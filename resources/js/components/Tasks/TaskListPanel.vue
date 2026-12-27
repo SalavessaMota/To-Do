@@ -81,7 +81,7 @@ function toggle(id: number) {
 </script>
 
 <template>
-    <section :class="card ? 'flex flex-col rounded-xl border border-border bg-card p-4 shadow-sm' : 'flex flex-col'" :aria-label="title">
+    <section :class="card ? 'flex flex-col rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5' : 'flex flex-col'" :aria-label="title">
         <!-- Cabeçalho: título, número de tarefas e ações do painel -->
         <div class="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
             <h2 class="flex min-w-0 items-center gap-2 text-sm font-semibold" :class="isToday ? 'text-primary' : 'text-foreground'">

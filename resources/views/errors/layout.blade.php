@@ -5,6 +5,10 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="robots" content="noindex">
         <link rel="icon" href="{{ asset('images/icons/icon-72x72.png') }}">
+        {{-- A fonte é a da aplicação; se não carregar, a página usa a do sistema --}}
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..600&display=swap">
         <title>@yield('title') - {{ config('app.name', 'To Do') }}</title>
 
         {{-- Página autónoma: os estilos vão embutidos, para aparecer mesmo quando os ficheiros da aplicação falham.

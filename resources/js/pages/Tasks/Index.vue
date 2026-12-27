@@ -161,12 +161,12 @@ function groupTitle(date: string): string {
             <PageHeader title="Tarefas" description="Pesquise, filtre e organize o que tem para fazer." />
 
             <!-- Criação rápida: uma frase, e o formulário abre preenchido -->
-            <div class="rounded-xl border border-border bg-card p-4 shadow-sm">
+            <div class="rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5">
                 <QuickAddTask />
             </div>
 
             <!-- Pesquisa e filtros -->
-            <form class="rounded-xl border border-border bg-card p-4 shadow-sm" @submit.prevent="applyFilters">
+            <form class="rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5" @submit.prevent="applyFilters">
                 <!-- A pesquisa ocupa a primeira linha inteira; os filtros repartem a segunda -->
                 <div id="task-filters" class="grid gap-3 sm:grid-cols-2" :class="tags.length > 0 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'">
                     <div class="grid gap-1.5 sm:col-span-2" :class="tags.length > 0 ? 'lg:col-span-4' : 'lg:col-span-3'">

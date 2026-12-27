@@ -195,7 +195,7 @@ const stats = computed(() => [
             </ul>
 
             <!-- Criação rápida: uma frase, e o formulário abre preenchido -->
-            <div class="motion-rise rounded-xl border border-border bg-card p-4 shadow-sm">
+            <div class="motion-rise rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5">
                 <QuickAddTask />
             </div>
 
@@ -255,7 +255,7 @@ const stats = computed(() => [
             <div class="grid items-start gap-4 lg:grid-cols-5">
                 <!-- Gráfico de tarefas da semana -->
                 <section
-                    class="motion-rise motion-delay-3 min-w-0 rounded-xl border border-border bg-card p-4 shadow-sm lg:col-span-3"
+                    class="motion-rise motion-delay-3 min-w-0 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5 lg:col-span-3"
                     aria-labelledby="week-title"
                 >
                     <h2 id="week-title" class="mb-4 text-sm font-semibold">A sua semana</h2>
@@ -264,7 +264,7 @@ const stats = computed(() => [
 
                 <!-- Sugestões de atividades -->
                 <section
-                    class="motion-rise motion-delay-4 min-w-0 rounded-xl border border-border bg-card p-4 shadow-sm lg:col-span-2"
+                    class="motion-rise motion-delay-4 min-w-0 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5 lg:col-span-2"
                     aria-labelledby="suggestions-title"
                 >
                     <h2 id="suggestions-title" class="flex items-center gap-2 text-sm font-semibold">
