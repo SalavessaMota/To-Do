@@ -22,6 +22,8 @@ export interface TaskDraft {
     tags?: number[];
     /** Subtarefas tal como estavam no formulário (os rascunhos mais antigos não as têm) */
     subtasks?: { id: number | null; title: string; completed: boolean }[];
+    /** 'assistant' quando os valores vieram do assistente de IA (criação rápida) e ainda não foram mexidos */
+    source?: 'assistant';
     /** updated_at da tarefa quando o rascunho foi escrito; null ao criar. Um rascunho de uma versão antiga é ignorado. */
     basis: string | null;
 }
@@ -52,11 +54,17 @@ export function readDraft(key: string): TaskDraft | null {
     }
 }
 
-export function writeDraft(key: string, draft: TaskDraft): void {
+/** Guarda o rascunho e diz se ficou guardado. */
+export function writeDraft(key: string, draft: TaskDraft): boolean {
     try {
-        storage()?.setItem(key, JSON.stringify(draft));
+        const store = storage();
+
+        store?.setItem(key, JSON.stringify(draft));
+
+        return store !== null;
     } catch {
         // Sem espaço ou armazenamento bloqueado: o formulário funciona na mesma, só não há rascunho
+        return false;
     }
 }
 

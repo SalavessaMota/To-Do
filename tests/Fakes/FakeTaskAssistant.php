@@ -4,6 +4,7 @@ namespace Tests\Fakes;
 
 use App\Contracts\TaskAssistant;
 use App\Exceptions\AssistantUnavailable;
+use Carbon\CarbonImmutable;
 
 /**
  * Duplo do assistente de IA: devolve o que o teste definir e regista as chamadas.
@@ -12,6 +13,16 @@ class FakeTaskAssistant implements TaskAssistant
 {
     /** @var list<array{city: string, interests: string}> */
     public array $calls = [];
+
+    /** @var list<array{text: string, now: string}> */
+    public array $parseCalls = [];
+
+    /**
+     * O que parseTask devolve; nulo simula uma frase que não descreve uma tarefa.
+     *
+     * @var array<string, string>|null
+     */
+    public ?array $parsed = null;
 
     /**
      * @param  list<string>  $suggestions
@@ -33,5 +44,16 @@ class FakeTaskAssistant implements TaskAssistant
         }
 
         return $this->suggestions;
+    }
+
+    public function parseTask(string $text, CarbonImmutable $now): ?array
+    {
+        $this->parseCalls[] = ['text' => $text, 'now' => $now->format('Y-m-d H:i e')];
+
+        if ($this->unavailable) {
+            throw new AssistantUnavailable('Falha simulada.', transient: $this->transient);
+        }
+
+        return $this->parsed;
     }
 }

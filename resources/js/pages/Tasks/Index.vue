@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import QuickAddTask from '@/components/Tasks/QuickAddTask.vue';
 import TaskListPanel from '@/components/Tasks/TaskListPanel.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -133,6 +134,11 @@ function groupTitle(date: string): string {
                 <Button as-child>
                     <Link :href="route('tasks.create')" prefetch><ClipboardPen class="mr-2 h-4 w-4" aria-hidden="true" /> Nova Tarefa</Link>
                 </Button>
+            </div>
+
+            <!-- Criação rápida: uma frase, e o formulário abre preenchido -->
+            <div class="mb-6 max-w-2xl">
+                <QuickAddTask />
             </div>
 
             <!-- Filtros -->

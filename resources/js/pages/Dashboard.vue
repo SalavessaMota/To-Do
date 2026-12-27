@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import QuickAddTask from '@/components/Tasks/QuickAddTask.vue';
 import TaskChart from '@/components/Tasks/TaskChart.vue';
 import TaskListPanel from '@/components/Tasks/TaskListPanel.vue';
 import { Button } from '@/components/ui/button';
@@ -134,6 +135,11 @@ const todayFormatted = formatDate(userToday, 'short');
     <AppLayout :breadcrumbs="breadcrumbs">
         <div class="flex h-full flex-1 flex-col gap-6 rounded-xl p-4">
             <h1 class="sr-only">Início</h1>
+
+            <!-- Criação rápida: uma frase, e o formulário abre preenchido -->
+            <div class="motion-rise rounded-xl border border-zinc-300 p-4 dark:border-zinc-700">
+                <QuickAddTask />
+            </div>
 
             <!-- Secção principal de tarefas -->
             <!-- min-w-0: sem isto as colunas da grelha crescem com o conteúdo e a página ganha scroll horizontal -->

@@ -46,7 +46,9 @@ return [
         // Segundos de espera por cada pedido à API (um valor vazio não pode significar "sem limite")
         'timeout' => (float) (env('ANTHROPIC_TIMEOUT') ?: 25),
 
-        // Tetos diários de pedidos de sugestões, para limitar o custo: por utilizador e no total
+        // Tetos diários de pedidos ao assistente, para limitar o custo: por utilizador e no total.
+        // Contam à parte para as sugestões de atividades e para a criação de tarefas por frase,
+        // por isso o máximo diário de pedidos é o dobro destes valores.
         'daily_limit_per_user' => (int) (env('ANTHROPIC_DAILY_LIMIT_PER_USER') ?: 30),
         'daily_limit' => (int) (env('ANTHROPIC_DAILY_LIMIT') ?: 300),
     ],

@@ -177,6 +177,8 @@ clearTaskDrafts(userId);
 // Enquanto está a true nada é escrito: uma gravação atrasada não pode ressuscitar um rascunho acabado de apagar
 let draftLocked = false;
 let draftRestored = false;
+// Os valores vieram do assistente de IA (criação rápida), não de algo que o utilizador escreveu aqui
+let draftFromAssistant = false;
 
 const savedDraft = readDraft(draftName);
 
@@ -191,6 +193,7 @@ if (savedDraft && savedDraft.basis === draftBasis()) {
     form.recurrence = savedDraft.recurrence ?? 'none';
     form.recurrence_until = savedDraft.recurrence_until ?? '';
     form.reminder = savedDraft.reminder ?? 'none';
+    draftFromAssistant = savedDraft.source === 'assistant';
     // Rascunhos antigos não têm etiquetas; as que entretanto foram apagadas ficam de fora
     form.tags = (savedDraft.tags ?? []).filter((id) => (props.tags ?? []).some((tag) => tag.id === id));
     // As linhas que já existiam ficam com a mesma "key": assim, desfazer as alterações deixa o formulário igual ao inicial
@@ -274,10 +277,14 @@ onMounted(() => {
     if (!draftRestored) return;
 
     restoredNotice = toast({
-        title: 'Rascunho recuperado',
-        description: 'Recuperámos o que escreveu e não chegou a guardar.',
+        title: draftFromAssistant ? 'Tarefa preenchida pela IA' : 'Rascunho recuperado',
+        description: draftFromAssistant ? 'Confirme os dados e guarde a tarefa.' : 'Recuperámos o que escreveu e não chegou a guardar.',
         duration: 8000,
-        action: h(ToastAction, { altText: 'Descartar o rascunho recuperado', onClick: discardRestoredDraft }, () => 'Descartar'),
+        action: h(
+            ToastAction,
+            { altText: draftFromAssistant ? 'Descartar a tarefa preenchida pela IA' : 'Descartar o rascunho recuperado', onClick: discardRestoredDraft },
+            () => 'Descartar',
+        ),
     });
 });
 

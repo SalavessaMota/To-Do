@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\SuggestionController;
+use App\Http\Controllers\Api\TaskParseController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\TaskController;
 use Illuminate\Support\Facades\Route;
@@ -36,6 +37,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::resource('tasks', TaskController::class);
 
     Route::post('/suggestions', [SuggestionController::class, 'getSuggestions'])->name('suggestions');
+    Route::post('/tasks/parse', TaskParseController::class)->name('tasks.parse');
 });
 
 require __DIR__.'/settings.php';
