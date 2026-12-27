@@ -1,8 +1,8 @@
+import type { SharedData } from '@/types';
 import { createInertiaApp } from '@inertiajs/vue3';
 import createServer from '@inertiajs/vue3/server';
 import { renderToString } from '@vue/server-renderer';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
-import type { SharedData } from '@/types';
 import type { DefineComponent } from 'vue';
 import { createSSRApp, h } from 'vue';
 import { route as ziggyRoute } from 'ziggy-js';
@@ -26,7 +26,7 @@ createServer((page) =>
             };
 
             // Create route function...
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+
             const route = ((name: string, params?: any, absolute?: boolean) => ziggyRoute(name, params, absolute, ziggyConfig)) as typeof ziggyRoute;
 
             // Make route function available globally...

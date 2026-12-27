@@ -168,7 +168,7 @@ it('alternar uma subtarefa atualiza a data de alteração da tarefa e não chega
 });
 
 it('não deixa a tarefa criada a meio se as subtarefas falharem', function () {
-    App\Models\Subtask::creating(fn () => throw new RuntimeException('falha simulada'));
+    Subtask::creating(fn () => throw new RuntimeException('falha simulada'));
 
     $this->withoutExceptionHandling();
 

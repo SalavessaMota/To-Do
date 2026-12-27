@@ -26,8 +26,8 @@ interface TaskAssistant
      *
      * @param  CarbonImmutable  $now  Momento atual no fuso horário do utilizador, para "hoje", "amanhã", "sexta"...
      * @return array{title: string, notes: string, due_date: string, start_time: string, end_time: string, priority: string, recurrence: string}|null
-     *                                                                                                                                                  Campos prontos para o formulário de tarefa (vazios quando a frase não os indica;
-     *                                                                                                                                                  "recurrence" é "none" quando não se repete). Nulo quando a frase não descreve uma tarefa.
+     *                                                                                                                                                Campos prontos para o formulário de tarefa (vazios quando a frase não os indica;
+     *                                                                                                                                                "recurrence" é "none" quando não se repete). Nulo quando a frase não descreve uma tarefa.
      *
      * @throws AssistantUnavailable Quando o serviço de IA falha ou não está configurado.
      */

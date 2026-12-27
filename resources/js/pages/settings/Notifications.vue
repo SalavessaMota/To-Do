@@ -157,8 +157,8 @@ async function disable() {
 
                     <p v-else-if="!enabled && permission === 'denied'" class="flex items-start gap-2 text-sm text-muted-foreground">
                         <BellOff class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                        As notificações deste site estão bloqueadas no browser. Para as ativar, permita-as nas definições do site (o cadeado junto
-                        ao endereço) e volte a esta página.
+                        As notificações deste site estão bloqueadas no browser. Para as ativar, permita-as nas definições do site (o cadeado junto ao
+                        endereço) e volte a esta página.
                     </p>
 
                     <div v-else class="flex flex-wrap items-center justify-between gap-3">
@@ -180,7 +180,11 @@ async function disable() {
                 </div>
 
                 <p v-if="ready && otherDevices > 0" class="text-sm text-muted-foreground">
-                    {{ otherDevices === 1 ? 'Tem notificações ativas em mais 1 dispositivo.' : `Tem notificações ativas em mais ${otherDevices} dispositivos.` }}
+                    {{
+                        otherDevices === 1
+                            ? 'Tem notificações ativas em mais 1 dispositivo.'
+                            : `Tem notificações ativas em mais ${otherDevices} dispositivos.`
+                    }}
                 </p>
             </div>
         </SettingsLayout>

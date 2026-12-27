@@ -3,6 +3,7 @@
 use App\Contracts\TaskAssistant;
 use App\Exceptions\AssistantUnavailable;
 use App\Services\AnthropicTaskAssistant;
+use Carbon\CarbonImmutable;
 use GuzzleHttp\Client as GuzzleClient;
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Handler\MockHandler;
@@ -346,9 +347,9 @@ function parsedTask(array $overrides = []): array
     ];
 }
 
-function parseNow(): Carbon\CarbonImmutable
+function parseNow(): CarbonImmutable
 {
-    return Carbon\CarbonImmutable::parse('2026-06-17 21:05', 'Asia/Tokyo');
+    return CarbonImmutable::parse('2026-06-17 21:05', 'Asia/Tokyo');
 }
 
 it('interpreta uma frase como tarefa e devolve os campos para o formulário', function () {

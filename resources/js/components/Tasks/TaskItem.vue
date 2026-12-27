@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import TagChip from '@/components/Tasks/TagChip.vue';
 import { Button } from '@/components/ui/button';
+import { TASK_ROW_STATE } from '@/composables/useTaskActions';
+import { useUserToday } from '@/composables/useUserToday';
 import { formatDate, formatDuration, formatTimeRange } from '@/lib/dates';
 import { priorityOf } from '@/lib/priority';
-import type { Task } from '@/types/task';
-import { Link } from '@inertiajs/vue3';
-import { TASK_ROW_STATE } from '@/composables/useTaskActions';
 import { recurrenceLabel } from '@/lib/recurrence';
 import { reminderLabel } from '@/lib/reminders';
-import { useUserToday } from '@/composables/useUserToday';
+import type { Task } from '@/types/task';
+import { Link } from '@inertiajs/vue3';
 import { CalendarCheck, ChevronDown, ListChecks, Paperclip, Repeat, Trash2 } from 'lucide-vue-next';
 import { computed, inject } from 'vue';
 
@@ -101,7 +101,11 @@ function toggleComplete() {
                     :aria-controls="'task-details-' + task.id"
                     :aria-label="`Detalhes da tarefa ${task.title}`"
                 >
-                    <ChevronDown class="h-5 w-5 text-gray-400 transition-transform duration-200" :class="{ 'rotate-180': isExpanded }" aria-hidden="true" />
+                    <ChevronDown
+                        class="h-5 w-5 text-gray-400 transition-transform duration-200"
+                        :class="{ 'rotate-180': isExpanded }"
+                        aria-hidden="true"
+                    />
                 </button>
 
                 <!-- Informação resumida da tarefa -->
@@ -168,14 +172,29 @@ function toggleComplete() {
                         <!-- O ícone novo entra com um pequeno salto quando o estado muda (não ao carregar a página) -->
                         <Transition name="motion-pop" mode="out-in">
                             <!-- Ícone de tarefa concluída -->
-                            <svg v-if="completed" key="done" class="h-5 w-5 text-green-500" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
+                            <svg
+                                v-if="completed"
+                                key="done"
+                                class="h-5 w-5 text-green-500"
+                                fill="currentColor"
+                                viewBox="0 0 20 20"
+                                aria-hidden="true"
+                            >
                                 <path
                                     d="M10 .5a9.5 9.5 0 1 0 9.5 9.5A9.51 9.51 0 0 0 10 .5Zm3.707 8.207-4 4a1 1 0 0 1-1.414 0l-2-2a1 1 0 0 1 1.414-1.414L9 10.586l3.293-3.293a1 1 0 0 1 1.414 1.414Z"
                                 />
                             </svg>
 
                             <!-- Ícone de tarefa por concluir -->
-                            <svg v-else key="todo" class="h-5 w-5 text-gray-500 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 20 20" aria-hidden="true">
+                            <svg
+                                v-else
+                                key="todo"
+                                class="h-5 w-5 text-gray-500 dark:text-gray-400"
+                                fill="none"
+                                stroke="currentColor"
+                                viewBox="0 0 20 20"
+                                aria-hidden="true"
+                            >
                                 <!-- Sem preenchimento: no modo escuro um disco branco parecia uma tarefa selecionada -->
                                 <circle cx="10" cy="10" r="9" stroke-width="2" fill="none" />
                             </svg>
@@ -212,12 +231,14 @@ function toggleComplete() {
                                 <!-- Enquanto o pedido anterior corre, o clique é anulado: uma caixa nativa mudava sozinha e ficava ao contrário do servidor -->
                                 <input
                                     type="checkbox"
-                                    class="mt-1 h-4 w-4 shrink-0 rounded border-gray-400 accent-green-600 focus-visible:outline-none dark:[color-scheme:dark] focus-visible:ring-2 focus-visible:ring-ring"
+                                    class="mt-1 h-4 w-4 shrink-0 rounded border-gray-400 accent-green-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:[color-scheme:dark]"
                                     :checked="subtask.completed"
                                     @click="rowState?.togglingSubtasks.has(subtask.id) && $event.preventDefault()"
                                     @change="rowState?.toggleSubtask(task.id, subtask.id, !subtask.completed)"
                                 />
-                                <span class="min-w-0 break-words" :class="{ 'text-gray-400 line-through': subtask.completed }">{{ subtask.title }}</span>
+                                <span class="min-w-0 break-words" :class="{ 'text-gray-400 line-through': subtask.completed }">{{
+                                    subtask.title
+                                }}</span>
                             </label>
                         </li>
                     </ul>
@@ -236,7 +257,12 @@ function toggleComplete() {
                     </Button>
 
                     <!-- Só nas tarefas atrasadas, e só nas listas com ações -->
-                    <Button v-if="overdue && rowState" variant="outline" :aria-label="`Passar para hoje a tarefa ${task.title}`" @click="rowState.moveToToday(task.id)">
+                    <Button
+                        v-if="overdue && rowState"
+                        variant="outline"
+                        :aria-label="`Passar para hoje a tarefa ${task.title}`"
+                        @click="rowState.moveToToday(task.id)"
+                    >
                         <CalendarCheck class="h-4 w-4" aria-hidden="true" />
                         Passar para hoje
                     </Button>

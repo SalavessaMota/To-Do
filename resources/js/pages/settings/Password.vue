@@ -56,7 +56,10 @@ const updatePassword = () => {
 
         <SettingsLayout>
             <div class="space-y-6">
-                <HeadingSmall title="Atualizar palavra-passe" description="Certifique-se de que a sua conta usa uma palavra-passe longa e aleatória para garantir segurança." />
+                <HeadingSmall
+                    title="Atualizar palavra-passe"
+                    description="Certifique-se de que a sua conta usa uma palavra-passe longa e aleatória para garantir segurança."
+                />
 
                 <form @submit.prevent="updatePassword" class="space-y-6">
                     <div class="grid gap-2">

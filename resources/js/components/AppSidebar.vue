@@ -3,11 +3,11 @@ import NavFooter from '@/components/NavFooter.vue';
 import NavMain from '@/components/NavMain.vue';
 import NavUser from '@/components/NavUser.vue';
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
+import SidebarAppearanceTabs from '@/components/ui/SidebarAppearanceTabs.vue';
 import { type NavItem } from '@/types';
 import { Link } from '@inertiajs/vue3';
-import { House, Calendar1, ClipboardPen, ClipboardList } from 'lucide-vue-next';
+import { Calendar1, ClipboardList, ClipboardPen, House } from 'lucide-vue-next';
 import AppLogo from './AppLogo.vue';
-import SidebarAppearanceTabs from '@/components/ui/SidebarAppearanceTabs.vue';
 
 const mainNavItems: NavItem[] = [
     {
@@ -29,11 +29,10 @@ const mainNavItems: NavItem[] = [
         title: 'Calendário',
         href: '/tasks/calendar',
         icon: Calendar1,
-    }
+    },
 ];
 
-const footerNavItems: NavItem[] = [
-];
+const footerNavItems: NavItem[] = [];
 </script>
 
 <template>
@@ -55,7 +54,7 @@ const footerNavItems: NavItem[] = [
         </SidebarContent>
 
         <SidebarFooter>
-            <SidebarAppearanceTabs/>
+            <SidebarAppearanceTabs />
             <NavFooter :items="footerNavItems" />
             <NavUser />
         </SidebarFooter>

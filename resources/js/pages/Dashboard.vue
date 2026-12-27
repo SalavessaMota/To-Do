@@ -6,8 +6,8 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/components/ui/toast/use-toast';
 import { useTaskActions } from '@/composables/useTaskActions';
-import AppLayout from '@/layouts/AppLayout.vue';
 import { useUserToday } from '@/composables/useUserToday';
+import AppLayout from '@/layouts/AppLayout.vue';
 import { formatDate } from '@/lib/dates';
 import type { BreadcrumbItem } from '@/types';
 import type { Task } from '@/types/task';
@@ -146,7 +146,12 @@ const todayFormatted = formatDate(userToday, 'short');
             <!-- motion-stagger: ao abrir a página os três painéis entram em sequência; o gráfico e as sugestões vêm a seguir -->
             <div class="motion-stagger grid auto-rows-min gap-6 xl:grid-cols-3">
                 <div class="min-w-0 rounded-xl border border-zinc-300 p-4 dark:border-zinc-700">
-                    <TaskListPanel title="Tarefas por concluir (dias anteriores)" :tasks="uncompletedPastTasks" @toggle="toggleTask" @delete="deleteTask">
+                    <TaskListPanel
+                        title="Tarefas por concluir (dias anteriores)"
+                        :tasks="uncompletedPastTasks"
+                        @toggle="toggleTask"
+                        @delete="deleteTask"
+                    >
                         <template #actions>
                             <Button variant="outline" size="sm" :disabled="movingOverdue" @click="moveAllToToday">
                                 <Loader2 v-if="movingOverdue" class="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -167,7 +172,9 @@ const todayFormatted = formatDate(userToday, 'short');
             </div>
 
             <!-- Gráfico de tarefas da semana -->
-            <div class="motion-rise motion-delay-3 flex w-full min-w-0 flex-col items-center justify-center rounded-xl border border-zinc-300 p-4 dark:border-zinc-700">
+            <div
+                class="motion-rise motion-delay-3 flex w-full min-w-0 flex-col items-center justify-center rounded-xl border border-zinc-300 p-4 dark:border-zinc-700"
+            >
                 <h2 class="mb-4 text-center text-xl font-semibold">A sua semana</h2>
                 <TaskChart :chart-data="chartData" />
             </div>
@@ -225,40 +232,40 @@ const todayFormatted = formatDate(userToday, 'short');
 
                 <!-- Sugestões apresentadas. A região aria-live existe sempre, para o leitor de ecrã anunciar o que lá aparecer. -->
                 <div aria-live="polite">
-                <!-- Enquanto o pedido corre, cinco blocos ocupam o lugar das sugestões (só visíveis durante o carregamento) -->
-                <div v-if="loadingSuggestions" class="mt-6 rounded-xl bg-gray-100 p-4 dark:bg-zinc-900" aria-hidden="true">
-                    <Skeleton class="mb-4 h-6 w-48 bg-gray-300 dark:bg-zinc-700" />
-                    <div class="space-y-2">
-                        <Skeleton v-for="row in 5" :key="row" class="h-14 w-full rounded-xl bg-white dark:bg-zinc-800" />
+                    <!-- Enquanto o pedido corre, cinco blocos ocupam o lugar das sugestões (só visíveis durante o carregamento) -->
+                    <div v-if="loadingSuggestions" class="mt-6 rounded-xl bg-gray-100 p-4 dark:bg-zinc-900" aria-hidden="true">
+                        <Skeleton class="mb-4 h-6 w-48 bg-gray-300 dark:bg-zinc-700" />
+                        <div class="space-y-2">
+                            <Skeleton v-for="row in 5" :key="row" class="h-14 w-full rounded-xl bg-white dark:bg-zinc-800" />
+                        </div>
                     </div>
-                </div>
-                <div v-else-if="suggestions.length" class="mt-6 rounded-xl bg-gray-100 p-4 dark:bg-zinc-900">
-                    <h3 class="mb-2 font-semibold">Sugestões para hoje:</h3>
-                    <p class="my-2 text-center text-xs italic text-gray-500">
-                        As sugestões são geradas automaticamente e podem não ser 100% precisas ou disponíveis na sua cidade.
-                    </p>
+                    <div v-else-if="suggestions.length" class="mt-6 rounded-xl bg-gray-100 p-4 dark:bg-zinc-900">
+                        <h3 class="mb-2 font-semibold">Sugestões para hoje:</h3>
+                        <p class="my-2 text-center text-xs italic text-gray-500">
+                            As sugestões são geradas automaticamente e podem não ser 100% precisas ou disponíveis na sua cidade.
+                        </p>
 
-                    <ul class="space-y-2">
-                        <li
-                            v-for="(suggestion, index) in suggestions"
-                            :key="index"
-                            class="flex flex-col gap-3 rounded-xl bg-white p-4 dark:bg-zinc-800 sm:flex-row sm:items-center sm:justify-between"
-                        >
-                            <!-- Em ecrãs estreitos o botão passa para baixo do texto, em vez de o espremer e sair da caixa -->
-                            <span class="min-w-0 break-words text-gray-800 dark:text-gray-200">{{ suggestion }}</span>
-
-                            <Button
-                                class="shrink-0 self-start sm:self-auto"
-                                :aria-label="`Adicionar '${suggestion}' como tarefa`"
-                                :disabled="addingSuggestion !== null"
-                                @click="createTaskFromSuggestion(suggestion)"
-                                size="sm"
+                        <ul class="space-y-2">
+                            <li
+                                v-for="(suggestion, index) in suggestions"
+                                :key="index"
+                                class="flex flex-col gap-3 rounded-xl bg-white p-4 dark:bg-zinc-800 sm:flex-row sm:items-center sm:justify-between"
                             >
-                                Adicionar como tarefa
-                            </Button>
-                        </li>
-                    </ul>
-                </div>
+                                <!-- Em ecrãs estreitos o botão passa para baixo do texto, em vez de o espremer e sair da caixa -->
+                                <span class="min-w-0 break-words text-gray-800 dark:text-gray-200">{{ suggestion }}</span>
+
+                                <Button
+                                    class="shrink-0 self-start sm:self-auto"
+                                    :aria-label="`Adicionar '${suggestion}' como tarefa`"
+                                    :disabled="addingSuggestion !== null"
+                                    @click="createTaskFromSuggestion(suggestion)"
+                                    size="sm"
+                                >
+                                    Adicionar como tarefa
+                                </Button>
+                            </li>
+                        </ul>
+                    </div>
                 </div>
             </div>
         </div>

@@ -17,7 +17,6 @@ use Carbon\CarbonImmutable;
  */
 class IcsCalendar
 {
-
     /**
      * @param  iterable<Task>  $tasks  Com a relação "tags" carregada
      */
@@ -88,7 +87,6 @@ class IcsCalendar
         if ($task->relationLoaded('tags') && $task->tags->isNotEmpty()) {
             $lines[] = 'CATEGORIES:'.$task->tags->map(fn ($tag) => self::escape($tag->name))->implode(',');
         }
-
 
         $lines[] = 'END:VEVENT';
 

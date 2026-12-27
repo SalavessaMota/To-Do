@@ -25,22 +25,24 @@ const deleting = inject(TASK_ROW_STATE, null)?.deleting;
  * Ordena as tarefas por data e hora
  */
 const sortedTasks = computed(() => {
-    return props.tasks.filter((task) => !deleting?.has(task.id)).sort((a, b) => {
-        // Se não tiver due_date, fica no fim
-        if (!a.due_date) return 1;
-        if (!b.due_date) return -1;
+    return props.tasks
+        .filter((task) => !deleting?.has(task.id))
+        .sort((a, b) => {
+            // Se não tiver due_date, fica no fim
+            if (!a.due_date) return 1;
+            if (!b.due_date) return -1;
 
-        // Compara datas
-        const dateComparison = a.due_date.localeCompare(b.due_date);
-        if (dateComparison !== 0) return dateComparison;
+            // Compara datas
+            const dateComparison = a.due_date.localeCompare(b.due_date);
+            if (dateComparison !== 0) return dateComparison;
 
-        // Se datas iguais, compara horas (ou deixa igual se não houver hora)
-        if (a.start_time && b.start_time) {
-            return a.start_time.localeCompare(b.start_time);
-        }
+            // Se datas iguais, compara horas (ou deixa igual se não houver hora)
+            if (a.start_time && b.start_time) {
+                return a.start_time.localeCompare(b.start_time);
+            }
 
-        return 0;
-    });
+            return 0;
+        });
 });
 
 const hasNoTasks = computed(() => sortedTasks.value.length === 0);
@@ -68,7 +70,10 @@ function toggle(id: number) {
 <template>
     <div class="mx-auto w-full p-6">
         <!-- Título da secção -->
-        <h2 class="mb-4 mt-10 rounded py-2 text-center text-xl font-semibold" :class="isToday ? 'bg-gray-200 text-black dark:bg-gray-700 dark:text-white' : ''">
+        <h2
+            class="mb-4 mt-10 rounded py-2 text-center text-xl font-semibold"
+            :class="isToday ? 'bg-gray-200 text-black dark:bg-gray-700 dark:text-white' : ''"
+        >
             {{ isToday ? 'HOJE' : title }}
         </h2>
 

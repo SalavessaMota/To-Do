@@ -21,7 +21,10 @@ const submit = () => {
 </script>
 
 <template>
-    <AuthLayout title="Confirme a sua palavra-passe" description="Esta é uma área segura da aplicação. Por favor, confirme a sua palavra-passe antes de continuar.">
+    <AuthLayout
+        title="Confirme a sua palavra-passe"
+        description="Esta é uma área segura da aplicação. Por favor, confirme a sua palavra-passe antes de continuar."
+    >
         <Head title="Confirmar palavra-passe" />
 
         <form @submit.prevent="submit">

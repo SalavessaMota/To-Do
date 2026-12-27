@@ -4,6 +4,7 @@
  * Com a prop "task" funciona em modo de edição; sem ela, em modo de criação.
  */
 import InputError from '@/components/InputError.vue';
+import LeaveConfirmDialog from '@/components/LeaveConfirmDialog.vue';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import { Input } from '@/components/ui/input';
@@ -13,20 +14,19 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { Textarea } from '@/components/ui/textarea';
 import { ToastAction } from '@/components/ui/toast';
 import { useToast } from '@/components/ui/toast/use-toast';
-import { formatDate, formatTime } from '@/lib/dates';
-import { PRIORITIES, PRIORITY_ORDER } from '@/lib/priority';
-import type { SharedData } from '@/types';
-import { RECURRENCE_ORDER, RECURRENCES } from '@/lib/recurrence';
-import { REMINDERS } from '@/lib/reminders';
-import type { Subtask, Tag, Task, TaskPriority } from '@/types/task';
-import { Link, router, useForm, usePage } from '@inertiajs/vue3';
-import LeaveConfirmDialog from '@/components/LeaveConfirmDialog.vue';
 import { useLeaveGuard } from '@/composables/useLeaveGuard';
 import { useUserToday } from '@/composables/useUserToday';
+import { formatDate, formatTime } from '@/lib/dates';
+import { PRIORITIES, PRIORITY_ORDER } from '@/lib/priority';
+import { RECURRENCE_ORDER, RECURRENCES } from '@/lib/recurrence';
+import { REMINDERS } from '@/lib/reminders';
+import { tagStyle } from '@/lib/tags';
 import { clearTaskDrafts, draftKey, readDraft, removeDraft, writeDraft } from '@/lib/taskDraft';
+import type { SharedData } from '@/types';
+import type { Subtask, Tag, Task, TaskPriority } from '@/types/task';
+import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { type DateValue, parseDate } from '@internationalized/date';
 import { useDebounceFn, useTextareaAutosize } from '@vueuse/core';
-import { tagStyle } from '@/lib/tags';
 import { CalendarIcon, Check, LoaderCircle, Plus, X } from 'lucide-vue-next';
 import { computed, h, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
@@ -87,8 +87,7 @@ const availableTags = computed(() => props.tags ?? []);
 
 // Os erros chegam como "tags" ou "tags.0", "tags.1", ...: mostra-se o primeiro
 const tagErrors = computed(
-    () =>
-        Object.entries(form.errors as Record<string, string>).find(([key]) => key === 'tags' || key.startsWith('tags.'))?.[1],
+    () => Object.entries(form.errors as Record<string, string>).find(([key]) => key === 'tags' || key.startsWith('tags.'))?.[1],
 );
 
 /**
@@ -136,9 +135,7 @@ function recurrencePayload() {
 
 // Linhas deixadas em branco não são enviadas
 function subtasksPayload() {
-    return form.subtasks
-        .filter((subtask) => subtask.title.trim() !== '')
-        .map(({ id, title, completed }) => ({ id, title: title.trim(), completed }));
+    return form.subtasks.filter((subtask) => subtask.title.trim() !== '').map(({ id, title, completed }) => ({ id, title: title.trim(), completed }));
 }
 
 // Os erros chegam como "subtasks" ou "subtasks.0.title", ...: mostra-se o primeiro
@@ -243,7 +240,20 @@ const saveDraft = useDebounceFn(() => {
 
 // Observa o estado e não os eventos dos campos: a data e os selects mudam sem evento "input"
 watch(
-    () => [form.title, form.notes, form.due_date, form.start_time, form.end_time, form.priority, form.completed, form.recurrence, form.recurrence_until, form.reminder, form.tags, form.subtasks],
+    () => [
+        form.title,
+        form.notes,
+        form.due_date,
+        form.start_time,
+        form.end_time,
+        form.priority,
+        form.completed,
+        form.recurrence,
+        form.recurrence_until,
+        form.reminder,
+        form.tags,
+        form.subtasks,
+    ],
     saveDraft,
     { deep: true },
 );
@@ -282,7 +292,10 @@ onMounted(() => {
         duration: 8000,
         action: h(
             ToastAction,
-            { altText: draftFromAssistant ? 'Descartar a tarefa preenchida pela IA' : 'Descartar o rascunho recuperado', onClick: discardRestoredDraft },
+            {
+                altText: draftFromAssistant ? 'Descartar a tarefa preenchida pela IA' : 'Descartar o rascunho recuperado',
+                onClick: discardRestoredDraft,
+            },
             () => 'Descartar',
         ),
     });
@@ -391,20 +404,23 @@ function deleteFile(fileId: number) {
  */
 function submit() {
     if (props.task) {
-        form.transform((data) => ({ ...data, ...recurrencePayload(), subtasks: subtasksPayload(), _method: 'put' })).post(route('tasks.update', props.task.id), {
-            forceFormData: true,
-            preserveScroll: true,
-            onSuccess: () => {
-                toast({ title: 'Tarefa atualizada!', description: `A tarefa "${form.title}" foi editada.` });
-                restoredNotice?.dismiss();
-                discardDraft();
-                clearNewAttachments();
-                // As subtarefas novas já têm id: o formulário passa a usar as que o servidor devolveu
-                form.subtasks = (props.task?.subtasks ?? []).map(subtaskField);
-                form.defaults();
-                resumeDrafts();
+        form.transform((data) => ({ ...data, ...recurrencePayload(), subtasks: subtasksPayload(), _method: 'put' })).post(
+            route('tasks.update', props.task.id),
+            {
+                forceFormData: true,
+                preserveScroll: true,
+                onSuccess: () => {
+                    toast({ title: 'Tarefa atualizada!', description: `A tarefa "${form.title}" foi editada.` });
+                    restoredNotice?.dismiss();
+                    discardDraft();
+                    clearNewAttachments();
+                    // As subtarefas novas já têm id: o formulário passa a usar as que o servidor devolveu
+                    form.subtasks = (props.task?.subtasks ?? []).map(subtaskField);
+                    form.defaults();
+                    resumeDrafts();
+                },
             },
-        });
+        );
 
         return;
     }
@@ -574,7 +590,9 @@ function submit() {
                 <SelectContent>
                     <SelectGroup>
                         <SelectItem value="none">Sem lembrete</SelectItem>
-                        <SelectItem v-for="reminder in REMINDERS" :key="reminder.minutes" :value="String(reminder.minutes)">{{ reminder.label }}</SelectItem>
+                        <SelectItem v-for="reminder in REMINDERS" :key="reminder.minutes" :value="String(reminder.minutes)">{{
+                            reminder.label
+                        }}</SelectItem>
                     </SelectGroup>
                 </SelectContent>
             </Select>
@@ -614,7 +632,7 @@ function submit() {
                         v-model="subtask.completed"
                         type="checkbox"
                         :disabled="form.processing"
-                        class="h-4 w-4 shrink-0 rounded border-gray-400 accent-green-600 focus-visible:outline-none dark:[color-scheme:dark] focus-visible:ring-2 focus-visible:ring-ring"
+                        class="h-4 w-4 shrink-0 rounded border-gray-400 accent-green-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:[color-scheme:dark]"
                         :aria-label="`Subtarefa ${index + 1} concluída`"
                     />
                     <!-- Enter acrescenta uma linha a seguir, em vez de enviar o formulário -->
@@ -641,7 +659,14 @@ function submit() {
                 </li>
             </ul>
             <div>
-                <Button id="add-subtask" type="button" variant="outline" size="sm" :disabled="form.processing || form.subtasks.length >= MAX_SUBTASKS" @click="addSubtask()">
+                <Button
+                    id="add-subtask"
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    :disabled="form.processing || form.subtasks.length >= MAX_SUBTASKS"
+                    @click="addSubtask()"
+                >
                     <Plus class="h-4 w-4" aria-hidden="true" />
                     Adicionar subtarefa
                 </Button>
@@ -659,7 +684,11 @@ function submit() {
                     :key="tag.id"
                     type="button"
                     class="inline-flex max-w-full items-center gap-1 rounded-full border px-3 py-1 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                    :class="form.tags.includes(tag.id) ? [tagStyle(tag.color).chip, 'border-transparent'] : 'border-input text-muted-foreground hover:bg-accent'"
+                    :class="
+                        form.tags.includes(tag.id)
+                            ? [tagStyle(tag.color).chip, 'border-transparent']
+                            : 'border-input text-muted-foreground hover:bg-accent'
+                    "
                     :aria-pressed="form.tags.includes(tag.id)"
                     @click="toggleTag(tag.id)"
                 >
@@ -702,7 +731,12 @@ function submit() {
                     <a :href="route('tasks.files.download', file.id)" class="text-blue-600 hover:underline dark:text-blue-400">
                         {{ file.filename }}
                     </a>
-                    <button type="button" class="text-red-500 hover:underline" :aria-label="`Eliminar o anexo ${file.filename}`" @click="deleteFile(file.id)">
+                    <button
+                        type="button"
+                        class="text-red-500 hover:underline"
+                        :aria-label="`Eliminar o anexo ${file.filename}`"
+                        @click="deleteFile(file.id)"
+                    >
                         Eliminar
                     </button>
                 </li>

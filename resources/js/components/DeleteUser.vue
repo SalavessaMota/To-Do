@@ -59,14 +59,21 @@ const closeModal = () => {
                         <DialogHeader class="space-y-3">
                             <DialogTitle>Tem a certeza que deseja eliminar a sua conta?</DialogTitle>
                             <DialogDescription>
-                                Assim que a sua conta for eliminada, todos os seus dados e recursos serão permanentemente apagados.
-                                Por favor introduza a sua palavra-passe para confirmar que deseja eliminar a sua conta.
+                                Assim que a sua conta for eliminada, todos os seus dados e recursos serão permanentemente apagados. Por favor
+                                introduza a sua palavra-passe para confirmar que deseja eliminar a sua conta.
                             </DialogDescription>
                         </DialogHeader>
 
                         <div class="grid gap-2">
                             <Label for="password" class="sr-only">Palavra-passe</Label>
-                            <Input id="password" type="password" name="password" ref="passwordInput" v-model="form.password" placeholder="Palavra-passe" />
+                            <Input
+                                id="password"
+                                type="password"
+                                name="password"
+                                ref="passwordInput"
+                                v-model="form.password"
+                                placeholder="Palavra-passe"
+                            />
                             <InputError :message="form.errors.password" />
                         </div>
 

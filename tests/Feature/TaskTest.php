@@ -1,8 +1,9 @@
 <?php
 
-use App\Models\User;
 use App\Models\Task;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+
 use function Pest\Laravel\putJson;
 
 uses(RefreshDatabase::class);

@@ -2,7 +2,7 @@
 
 namespace App\Http\Middleware;
 
-//use Illuminate\Foundation\Inspiring;
+// use Illuminate\Foundation\Inspiring;
 use App\Utils\PortugueseInspiring;
 use Illuminate\Http\Request;
 use Inertia\Middleware;

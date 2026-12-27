@@ -5,8 +5,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useTaskActions } from '@/composables/useTaskActions';
-import AppLayout from '@/layouts/AppLayout.vue';
 import { useUserToday } from '@/composables/useUserToday';
+import AppLayout from '@/layouts/AppLayout.vue';
 import { currentWeekDays, formatDate } from '@/lib/dates';
 import { PRIORITIES, PRIORITY_ORDER } from '@/lib/priority';
 import type { Tag, Task, TaskFilters } from '@/types/task';
@@ -146,7 +146,14 @@ function groupTitle(date: string): string {
                 <div class="flex flex-col">
                     <label for="filter-q" class="mb-1 text-sm font-medium text-gray-700 dark:text-gray-300">Pesquisar</label>
                     <!-- type="search": Enter aplica os filtros e o campo traz o seu próprio botão de limpar -->
-                    <Input id="filter-q" type="search" v-model="filters.q" maxlength="100" placeholder="Título ou notas" class="w-full sm:w-[220px]" />
+                    <Input
+                        id="filter-q"
+                        type="search"
+                        v-model="filters.q"
+                        maxlength="100"
+                        placeholder="Título ou notas"
+                        class="w-full sm:w-[220px]"
+                    />
                 </div>
 
                 <div class="flex flex-col">

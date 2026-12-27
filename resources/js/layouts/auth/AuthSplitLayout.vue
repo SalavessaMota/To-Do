@@ -18,7 +18,9 @@ defineProps<{
 
 <template>
     <!-- No modo escuro o texto passa a claro: preto sobre o fundo escuro não se lia -->
-    <div class="relative grid h-dvh flex-col items-center justify-center px-8 sm:px-0 lg:max-w-none lg:grid-cols-2 lg:px-0 text-black dark:text-white">
+    <div
+        class="relative grid h-dvh flex-col items-center justify-center px-8 text-black dark:text-white sm:px-0 lg:max-w-none lg:grid-cols-2 lg:px-0"
+    >
         <div class="relative hidden h-full flex-col bg-muted p-10 dark:border-r lg:flex">
             <div class="absolute inset-0">
                 <!-- Se a imagem falhar, fica só o fundo do painel -->
@@ -29,7 +31,7 @@ defineProps<{
                     height="1024"
                     decoding="async"
                     alt=""
-                    class="w-full h-full object-cover brightness-85"
+                    class="brightness-85 h-full w-full object-cover"
                     @error="imageMissing = true"
                 />
                 <!-- No modo escuro o nome da aplicação é branco: a fotografia escurece mais para ele se ler -->

@@ -411,7 +411,11 @@ export function useTaskActions() {
 
             // Zero: a lista estava desatualizada (as tarefas foram tratadas noutro separador)
             const title =
-                data.moved === 0 ? 'Não havia tarefas por passar.' : data.moved === 1 ? '1 tarefa passada para hoje.' : `${data.moved} tarefas passadas para hoje.`;
+                data.moved === 0
+                    ? 'Não havia tarefas por passar.'
+                    : data.moved === 1
+                      ? '1 tarefa passada para hoje.'
+                      : `${data.moved} tarefas passadas para hoje.`;
 
             toast({ title });
 

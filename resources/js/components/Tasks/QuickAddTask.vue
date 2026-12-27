@@ -130,7 +130,8 @@ async function parse() {
         }
 
         // Só nestas respostas o texto do servidor é uma mensagem em português feita para ser mostrada
-        const message = status !== undefined && [422, 429, 503].includes(status) && axios.isAxiosError(exception) ? exception.response?.data?.message : undefined;
+        const message =
+            status !== undefined && [422, 429, 503].includes(status) && axios.isAxiosError(exception) ? exception.response?.data?.message : undefined;
 
         showError(
             typeof message === 'string' && message !== ''
@@ -176,7 +177,9 @@ async function parse() {
 
         <!-- role="alert": o erro é lido quando aparece -->
         <p v-else-if="error" id="quick-add-error" class="text-sm text-red-600 dark:text-red-400" role="alert">{{ error }}</p>
-        <p v-else id="quick-add-hint" class="text-sm text-muted-foreground">A IA preenche o formulário; a tarefa só é criada depois de a confirmar.</p>
+        <p v-else id="quick-add-hint" class="text-sm text-muted-foreground">
+            A IA preenche o formulário; a tarefa só é criada depois de a confirmar.
+        </p>
 
         <!-- Para leitores de ecrã: o indicador do botão é só visual -->
         <p class="sr-only" role="status">{{ loading ? 'A interpretar a frase...' : '' }}</p>

@@ -1,6 +1,6 @@
 <?php
 
-//use Illuminate\Foundation\Inspiring;
+// use Illuminate\Foundation\Inspiring;
 use App\Models\Task;
 use App\Utils\PortugueseInspiring;
 use Illuminate\Support\Facades\Artisan;

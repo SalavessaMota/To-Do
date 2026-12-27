@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Database\Factories\SubtaskFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -11,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class Subtask extends Model
 {
-    /** @use HasFactory<\Database\Factories\SubtaskFactory> */
+    /** @use HasFactory<SubtaskFactory> */
     use HasFactory;
 
     public const MAX_PER_TASK = 30;
