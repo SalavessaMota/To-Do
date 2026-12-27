@@ -9,6 +9,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('tasks', function (Blueprint $table) {
+            // Quase todas as consultas são por utilizador e data (início, lista, calendário)
             $table->index(['user_id', 'due_date']);
         });
     }

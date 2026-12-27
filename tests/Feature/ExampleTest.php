@@ -1,6 +1,6 @@
 <?php
 
-it('returns a successful response', function () {
+it('abre a página inicial sem sessão', function () {
     $response = $this->get('/');
 
     $response->assertStatus(200);

@@ -2,7 +2,7 @@ import type { TaskPriority } from '@/types/task';
 
 interface PriorityStyle {
     label: string;
-    /** Quadrado indicador nas listas e legendas */
+    /** Cor de fundo do indicador: a barra lateral nas listas e o ponto na página da tarefa */
     dot: string;
     /** Texto colorido */
     text: string;
@@ -37,6 +37,7 @@ export const PRIORITIES: Record<TaskPriority, PriorityStyle> = {
 /** Ordem em que as prioridades aparecem nos selects. */
 export const PRIORITY_ORDER: TaskPriority[] = ['high', 'medium', 'low'];
 
+/** Estilo de uma prioridade; uma tarefa sem prioridade conta como média. */
 export function priorityOf(priority: TaskPriority | null | undefined): PriorityStyle {
     return PRIORITIES[priority ?? 'medium'];
 }

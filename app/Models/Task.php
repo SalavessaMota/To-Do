@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Carbon\CarbonImmutable;
+use Database\Factories\TaskFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -15,8 +16,14 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * Tarefa de um utilizador. O título e as notas são cifrados; a data é texto Y-m-d e as horas H:i:s.
+ * Eliminar manda a tarefa para a reciclagem (TRASH_DAYS dias) e só a eliminação definitiva apaga os anexos.
+ * Trata também da repetição (ocorrência seguinte criada ao concluir) e do lembrete (remindAt, reminded_at).
+ */
 class Task extends Model
 {
+    /** @use HasFactory<TaskFactory> */
     use HasFactory, Prunable, SoftDeletes;
 
     public const PRIORITIES = ['high', 'medium', 'low'];
@@ -171,6 +178,9 @@ class Task extends Model
         );
     }
 
+    /**
+     * Guardada como texto Y-m-d, como a data da tarefa (ver dueDate).
+     */
     protected function recurrenceAnchor(): Attribute
     {
         return Attribute::make(
@@ -178,6 +188,9 @@ class Task extends Model
         );
     }
 
+    /**
+     * Guardada como texto Y-m-d, como a data da tarefa (ver dueDate).
+     */
     protected function recurrenceUntil(): Attribute
     {
         return Attribute::make(
@@ -235,7 +248,7 @@ class Task extends Model
         $date = match ($this->recurrence) {
             'daily' => $earliest,
             'weekdays' => $earliest->isWeekend() ? $earliest->copy()->nextWeekday() : $earliest,
-            // Mesmo dia da semana da tarefa
+            // Mesmo dia da semana da data de partida da série (ver nextWeekly)
             'weekly' => $this->nextWeekly($due, $earliest),
             'monthly', 'yearly' => $this->nextFromAnchor($due, $earliest),
         };
@@ -518,11 +531,17 @@ class Task extends Model
         return $this->belongsToMany(Tag::class)->orderBy('name');
     }
 
+    /**
+     * Tarefas com data no dia indicado (Y-m-d).
+     */
     public function scopeDueOn(Builder $query, string $date): void
     {
         $query->where('due_date', $date);
     }
 
+    /**
+     * Tarefas com data entre os dois dias, ambos incluídos.
+     */
     public function scopeDueBetween(Builder $query, string $from, string $to): void
     {
         $query->whereBetween('due_date', [$from, $to]);
@@ -536,6 +555,9 @@ class Task extends Model
         $query->where('due_date', '<', $today)->where('completed', false);
     }
 
+    /**
+     * Tarefas com data depois de hoje, concluídas ou não.
+     */
     public function scopeUpcoming(Builder $query, string $today): void
     {
         $query->where('due_date', '>', $today);

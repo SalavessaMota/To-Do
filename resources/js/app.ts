@@ -21,6 +21,7 @@ createInertiaApp({
             .mount(el);
     },
     progress: {
+        // Índigo 600, a cor de marca (--primary no tema claro)
         color: '#4f46e5',
     },
     defaults: {
@@ -114,5 +115,5 @@ router.on('exception', (event) => {
     }
 });
 
-// This will set light / dark mode on page load...
+// Aplica o tema claro ou escuro logo ao carregar a página
 initializeTheme();

@@ -15,7 +15,7 @@ use Illuminate\Support\ServiceProvider;
 class AppServiceProvider extends ServiceProvider
 {
     /**
-     * Register any application services.
+     * Regista os serviços da aplicação.
      */
     public function register(): void
     {
@@ -32,7 +32,7 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * Bootstrap any application services.
+     * Configura os limites de pedidos e o registo das notificações que falham.
      */
     public function boot(): void
     {

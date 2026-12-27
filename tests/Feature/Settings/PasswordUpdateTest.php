@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Hash;
 
 uses(RefreshDatabase::class);
 
-test('password can be updated', function () {
+test('a palavra-passe pode ser alterada', function () {
     $user = User::factory()->create();
 
     $response = $this
@@ -25,7 +25,7 @@ test('password can be updated', function () {
     expect(Hash::check('new-password', $user->refresh()->password))->toBeTrue();
 });
 
-test('correct password must be provided to update password', function () {
+test('exige a palavra-passe atual correta para a alterar', function () {
     $user = User::factory()->create();
 
     $response = $this

@@ -18,7 +18,7 @@ use Throwable;
 class RegisteredUserController extends Controller
 {
     /**
-     * Show the registration page.
+     * Página de registo.
      */
     public function create(): Response
     {
@@ -26,7 +26,7 @@ class RegisteredUserController extends Controller
     }
 
     /**
-     * Handle an incoming registration request.
+     * Cria a conta, envia o email de verificação e inicia a sessão.
      *
      * @throws ValidationException
      */

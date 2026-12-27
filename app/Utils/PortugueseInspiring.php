@@ -5,6 +5,11 @@ namespace App\Utils;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Stringable;
 
+/**
+ * Provérbios portugueses, no lugar das citações em inglês do Laravel (Inspiring).
+ * Cada entrada tem a forma "texto - autor" e é partida no hífen: o texto não pode ter hífenes
+ * (por isso "molha se" e não "molha-se").
+ */
 class PortugueseInspiring
 {
     public static function quote(): string

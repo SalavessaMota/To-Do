@@ -5,7 +5,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
-test('profile page is displayed', function () {
+test('a página do perfil abre', function () {
     $user = User::factory()->create();
 
     $response = $this
@@ -15,7 +15,7 @@ test('profile page is displayed', function () {
     $response->assertOk();
 });
 
-test('profile information can be updated', function () {
+test('os dados do perfil podem ser alterados', function () {
     $user = User::factory()->create();
 
     $response = $this
@@ -36,7 +36,7 @@ test('profile information can be updated', function () {
     expect($user->email_verified_at)->toBeNull();
 });
 
-test('email verification status is unchanged when the email address is unchanged', function () {
+test('a verificação do email mantém-se quando o endereço não muda', function () {
     $user = User::factory()->create();
 
     $response = $this
@@ -53,7 +53,7 @@ test('email verification status is unchanged when the email address is unchanged
     expect($user->refresh()->email_verified_at)->not->toBeNull();
 });
 
-test('user can delete their account', function () {
+test('o utilizador pode apagar a sua conta', function () {
     $user = User::factory()->create();
 
     $response = $this
@@ -70,7 +70,7 @@ test('user can delete their account', function () {
     expect($user->fresh())->toBeNull();
 });
 
-test('correct password must be provided to delete account', function () {
+test('exige a palavra-passe correta para apagar a conta', function () {
     $user = User::factory()->create();
 
     $response = $this

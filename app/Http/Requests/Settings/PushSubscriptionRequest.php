@@ -43,6 +43,9 @@ class PushSubscriptionRequest extends FormRequest
         ];
     }
 
+    /**
+     * Só aceita endereços na porta normal do https, de um dos serviços de PUSH_SERVICES ou de um subdomínio deles.
+     */
     private function knownPushService(): Closure
     {
         return function (string $attribute, mixed $value, Closure $fail): void {
@@ -67,7 +70,7 @@ class PushSubscriptionRequest extends FormRequest
 
     /**
      * Uma chave mal formada faria falhar a cifra de todas as notificações do utilizador, por isso
-     * confirma-se que é base64 (variante para endereços) com o tamanho certo.
+     * confirma-se que é base64 (na variante para endereços ou na normal) com o tamanho certo.
      */
     private function base64Url(int $bytes, ?string $prefix = null): Closure
     {

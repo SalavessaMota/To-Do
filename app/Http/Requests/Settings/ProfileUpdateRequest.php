@@ -26,6 +26,7 @@ class ProfileUpdateRequest extends FormRequest
                 'max:255',
                 Rule::unique(User::class)->ignore($this->user()->id),
             ],
+            // all_with_bc: aceita também os nomes antigos de fuso horário (ver User::resolveTimezone)
             'timezone' => ['sometimes', 'required', 'timezone:all_with_bc'],
         ];
     }

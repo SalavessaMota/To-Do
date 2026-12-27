@@ -5,6 +5,9 @@ namespace App\Http\Requests\Tasks;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Carbon;
 
+/**
+ * Intervalo de datas pedido pelo calendário.
+ */
 class CalendarEventsRequest extends FormRequest
 {
     public function authorize(): bool

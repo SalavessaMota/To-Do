@@ -15,7 +15,7 @@ class TaskFactory extends Factory
     protected $model = Task::class;
 
     /**
-     * Define the model's default state.
+     * Estado por omissão: tarefa de hoje (em UTC), com hora, por concluir.
      *
      * @return array<string, mixed>
      */
@@ -43,7 +43,8 @@ class TaskFactory extends Factory
     }
 
     /**
-     * Os estados seguintes aceitam o "hoje" do utilizador (Y-m-d); sem ele, usam a data em UTC.
+     * Tarefa de hoje. Este estado, overdue() e future() aceitam o "hoje" do utilizador (Y-m-d);
+     * sem ele, usam a data em UTC.
      */
     public function today(?string $today = null): static
     {

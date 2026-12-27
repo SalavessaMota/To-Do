@@ -175,7 +175,7 @@ it('arrastar a tarefa no calendário para mais tarde volta a armar o lembrete', 
     expect($task->fresh()->reminded_at)->toBeNull();
 });
 
-it('uma tarefa concluída, eliminada ou mudada de hora depois de lida já não recebe o lembrete', function (Closure $change) {
+it('uma tarefa concluída, mudada de hora ou já tratada por outro processo depois de lida já não recebe o lembrete', function (Closure $change) {
     $task = reminding($this->user, '2026-06-17', '13:00', 0);
     $stale = Task::with('user')->find($task->id);
 

@@ -8,8 +8,9 @@ use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\URL;
 
 /*
- * Os formulários públicos que criam contas ou enviam emails aceitam 5 pedidos por minuto
+ * O registo e os formulários de recuperar e repor a palavra-passe aceitam 5 pedidos por minuto
  * por endereço IP. O sexto volta ao formulário com uma mensagem, em vez de uma página de erro.
+ * O ficheiro cobre também os limites do reenvio da verificação e das mudanças de email.
  */
 
 function registration(int $number): array

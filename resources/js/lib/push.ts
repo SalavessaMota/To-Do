@@ -16,7 +16,7 @@ export function pushPermission(): NotificationPermission {
     return pushSupported() ? Notification.permission : 'denied';
 }
 
-// A chave pública vem em base64 "url-safe"; o browser quer-a em bytes
+// A chave pública vem em base64 "url-safe"; o browser precisa dela em bytes
 function keyToBytes(key: string): Uint8Array {
     const padded = key.padEnd(key.length + ((4 - (key.length % 4)) % 4), '=');
     const raw = atob(padded.replace(/-/g, '+').replace(/_/g, '/'));
@@ -105,7 +105,7 @@ export async function disablePush(): Promise<void> {
 
 /**
  * Ao terminar sessão, este browser deixa de receber os lembretes da conta: num computador partilhado,
- * a pessoa seguinte veria os títulos das tarefas. Nunca impede a saída: se falhar ou demorar, segue-se em frente.
+ * a pessoa seguinte veria os títulos das tarefas. Nunca impede a saída: se falhar ou demorar mais de 3 s, segue-se em frente.
  */
 export async function disablePushOnLogout(): Promise<void> {
     if (!pushSupported()) return;

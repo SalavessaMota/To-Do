@@ -37,6 +37,7 @@ class PasswordResetLinkController extends Controller
             $request->only('email')
         );
 
+        // A resposta é a mesma quer a conta exista quer não, para o formulário não revelar que endereços têm conta.
         return back()->with('status', __('A reset link will be sent if the account exists.'));
     }
 }

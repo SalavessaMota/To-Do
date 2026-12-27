@@ -24,7 +24,7 @@ class ProfileController extends Controller
     public const EMAIL_CHANGE_WINDOW = 3600;
 
     /**
-     * Show the user's profile settings page.
+     * Página de definições do perfil.
      */
     public function edit(Request $request): Response
     {
@@ -35,7 +35,7 @@ class ProfileController extends Controller
     }
 
     /**
-     * Update the user's profile information.
+     * Atualiza os dados do perfil. Mudar o email obriga a verificar o novo endereço.
      */
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
@@ -81,7 +81,7 @@ class ProfileController extends Controller
     }
 
     /**
-     * Delete the user's profile.
+     * Apaga a conta do utilizador, depois de confirmada a palavra-passe.
      */
     public function destroy(Request $request): RedirectResponse
     {

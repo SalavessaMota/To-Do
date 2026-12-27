@@ -2,6 +2,10 @@
 
 namespace App\Http\Requests\Tasks;
 
+/**
+ * Edição de uma tarefa: a data pode ficar vazia ou no passado, e o estado de conclusão
+ * pode vir no mesmo pedido.
+ */
 class UpdateTaskRequest extends TaskRequest
 {
     /**

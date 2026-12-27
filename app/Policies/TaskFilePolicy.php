@@ -5,6 +5,9 @@ namespace App\Policies;
 use App\Models\TaskFile;
 use App\Models\User;
 
+/**
+ * Um anexo é de quem é dono da tarefa. Com a tarefa na reciclagem, o anexo deixa de estar acessível.
+ */
 class TaskFilePolicy
 {
     public function view(User $user, TaskFile $file): bool

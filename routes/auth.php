@@ -14,7 +14,7 @@ Route::middleware('guest')->group(function () {
     Route::get('register', [RegisteredUserController::class, 'create'])
         ->name('register');
 
-    // Os formulários públicos que criam contas ou enviam emails têm um limite de tentativas por
+    // O registo e os formulários de recuperar e repor a palavra-passe têm um limite de tentativas por
     // endereço IP (ver "auth-forms" no AppServiceProvider). O login tem o seu próprio limite, no LoginRequest.
     Route::post('register', [RegisteredUserController::class, 'store'])
         ->middleware('throttle:auth-forms');

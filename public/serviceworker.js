@@ -1,9 +1,12 @@
 /*
  * Service worker da aplicação.
  *
- * Faz duas coisas. Quando uma navegação falha por não haver rede, mostra a página "/offline"
- * em vez do erro do browser. E mostra as notificações push dos lembretes (no fim do ficheiro). As navegações (abrir uma página, descarregar um anexo) passam
- * por aqui mas vão sempre à rede; só a falha de rede é que usa a cache.
+ * Faz duas coisas:
+ * - quando uma navegação falha por não haver rede, mostra a página "/offline" em vez do erro do browser;
+ * - mostra as notificações push dos lembretes (no fim do ficheiro).
+ *
+ * As navegações (abrir uma página, descarregar um anexo) passam por aqui mas vão sempre à rede;
+ * só a falha de rede é que usa a cache.
  *
  * Não guarda páginas nem dados da aplicação (são privados e mudam a cada pedido) e não toca
  * em pedidos que não sejam navegações: chamadas à API, envios de formulários, imagens e

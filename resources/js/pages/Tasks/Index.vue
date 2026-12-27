@@ -72,9 +72,6 @@ onMounted(() => {
     }
 });
 
-/**
- * Submete os filtros via Inertia
- */
 function applyFilters() {
     // Uma pesquisa nova procura em todos os dias: a lista abre no dia de hoje e, com essa data, a pesquisa
     // só encontraria tarefas de hoje. Depois disso pode voltar a escolher-se um dia para a afinar.
@@ -127,7 +124,7 @@ function loadMore() {
 }
 
 /**
- * Agrupa tarefas por data
+ * Agrupa as tarefas por dia; as que não têm data ficam no fim
  */
 const groupedTasks = computed(() => {
     const groups: Record<string, Task[]> = {};

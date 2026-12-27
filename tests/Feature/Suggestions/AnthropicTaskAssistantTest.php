@@ -44,11 +44,17 @@ function anthropicResponse(array $content, string $stopReason = 'end_turn'): Res
     ]));
 }
 
+/**
+ * Bloco de texto com o JSON indicado.
+ */
 function textBlock(array $json): array
 {
     return ['type' => 'text', 'text' => json_encode($json, JSON_UNESCAPED_UNICODE)];
 }
 
+/**
+ * Assistente real ligado ao cliente HTTP simulado.
+ */
 function assistantWith(GuzzleClient $http, bool $webSearch = true, ?string $apiKey = 'sk-ant-test', float $timeout = 25.0): AnthropicTaskAssistant
 {
     return new AnthropicTaskAssistant(

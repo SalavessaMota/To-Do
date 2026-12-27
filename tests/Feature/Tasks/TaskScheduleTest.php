@@ -64,7 +64,7 @@ it('permite marcar como concluída na edição uma tarefa futura', function () {
     expect($task->fresh()->completed)->toBeTrue();
 });
 
-it('rejeita um estado vazio em vez de rebentar', function () {
+it('rejeita um estado vazio em vez de dar um erro interno', function () {
     $task = Task::factory()->for($this->user)->create();
 
     $this->put(route('tasks.update', $task), [

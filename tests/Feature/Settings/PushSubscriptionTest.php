@@ -254,10 +254,9 @@ it('o lembrete sai por email e também por push para quem tem um browser subscri
 });
 
 it('se o push falhar, o email conta como enviado e não é repetido', function () {
-    // Canal de push verdadeiro substituído por um que rebenta; o email usa o correio falso
+    // O canal de push verdadeiro é substituído por um que falha sempre; o email usa o correio falso
     Notification::swap(new ChannelManager(app()));
     Mail::fake();
-    app(ChannelManager::class);
     Notification::extend(WebPushChannel::class, fn () => new class
     {
         public function send(): void

@@ -37,8 +37,9 @@ const JSON_REQUEST = { headers: { Accept: 'application/json' } };
  */
 let tracking = false;
 let navigating = false;
-// Houve alguma alteração a tarefas desde que a aplicação abriu / a página acabou de ser reposta pelo histórico
+// Houve alguma alteração a tarefas desde que a aplicação abriu
 let mutated = false;
+// A página acabou de ser reposta pelo histórico (recuar ou avançar) depois de uma alteração
 let restoredFromHistory = false;
 const idleWaiters: Array<() => void> = [];
 const loadWaiters: Array<() => void> = [];
@@ -117,7 +118,7 @@ function idle(): Promise<void> {
 
 /**
  * Ações sobre tarefas partilhadas pelas páginas com listas (início e lista de tarefas):
- * concluir, eliminar e anular a eliminação.
+ * concluir, eliminar e anular a eliminação, concluir subtarefas e passar tarefas atrasadas para hoje.
  *
  * São pedidos HTTP simples e não visitas do Inertia: uma visita é cancelada pela navegação seguinte
  * (e pela ação seguinte), e com ela perdia-se o resultado e o aviso com "Anular". Depois de cada

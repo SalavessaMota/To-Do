@@ -7,11 +7,7 @@ import { type Component, computed, inject, ref } from 'vue';
 import TaskItem from './TaskItem.vue';
 
 /**
- * Props recebidas:
- * - title: título da secção
- * - tasks: lista de tarefas
- * - isToday: se a secção representa tarefas do dia atual
- * - emptyMessage: texto a mostrar quando não há tarefas
+ * Painel com uma lista de tarefas e o seu título: os três painéis do início e cada dia da lista de tarefas.
  */
 const props = withDefaults(
     defineProps<{
@@ -25,7 +21,7 @@ const props = withDefaults(
         showDate?: boolean;
         /** Desenhar o painel como cartão (início) ou como secção simples (lista por dias) */
         card?: boolean;
-        /** Altura máxima da lista, com scroll próprio; sem ela, a lista cresce com o conteúdo */
+        /** Altura máxima da lista (26rem), com scroll próprio, a partir de sm; no telemóvel e sem esta prop, a lista cresce com o conteúdo */
         scroll?: boolean;
     }>(),
     { showDate: true, card: false, scroll: false },
@@ -35,21 +31,18 @@ const props = withDefaults(
 const deleting = inject(TASK_ROW_STATE, null)?.deleting;
 
 /**
- * Ordena as tarefas por data e hora
+ * Tarefas a mostrar, por data e hora de início. As que não têm data ficam no fim.
  */
 const sortedTasks = computed(() => {
     return props.tasks
         .filter((task) => !deleting?.has(task.id))
         .sort((a, b) => {
-            // Se não tiver due_date, fica no fim
             if (!a.due_date) return 1;
             if (!b.due_date) return -1;
 
-            // Compara datas
             const dateComparison = a.due_date.localeCompare(b.due_date);
             if (dateComparison !== 0) return dateComparison;
 
-            // Se datas iguais, compara horas (ou deixa igual se não houver hora)
             if (a.start_time && b.start_time) {
                 return a.start_time.localeCompare(b.start_time);
             }
@@ -60,19 +53,12 @@ const sortedTasks = computed(() => {
 
 const hasNoTasks = computed(() => sortedTasks.value.length === 0);
 
-/**
- * Eventos emitidos:
- * - toggle: alternar estado de conclusão da tarefa
- * - delete: eliminar tarefa
- */
 const emit = defineEmits<{
     (e: 'toggle', id: number): void;
     (e: 'delete', id: number): void;
 }>();
 
-/**
- * Armazena o ID da tarefa atualmente expandida
- */
+// Só uma tarefa aberta de cada vez
 const expandedTask = ref<number | null>(null);
 
 function toggle(id: number) {

@@ -26,7 +26,7 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions) {
         // Limite de tentativas atingido num formulário: em vez da página de erro 429 (que o Inertia
-        // abriria numa janela), volta-se ao formulário com a mensagem junto ao campo do email.
+        // abriria numa janela), volta-se à página anterior com a mensagem no erro "email".
         // Os pedidos JSON continuam a receber a resposta 429 normal.
         $exceptions->render(function (ThrottleRequestsException $exception, Request $request) {
             if ($request->expectsJson() || $request->isMethod('GET')) {

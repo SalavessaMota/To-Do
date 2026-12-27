@@ -2,6 +2,9 @@
 
 namespace App\Http\Requests\Tasks;
 
+/**
+ * Reagendar uma tarefa no calendário: nova data e, se vierem, novas horas.
+ */
 class RescheduleTaskRequest extends TaskRequest
 {
     /**

@@ -9,14 +9,15 @@ use Illuminate\Database\Seeder;
 class DatabaseSeeder extends Seeder
 {
     /**
-     * Seed the application's database.
+     * Cria a conta de demonstração e as suas tarefas de exemplo.
      */
     public function run(): void
     {
-        $user = User::where('email', 'nunosalavessa@hotmail.com')->first()
+        // Conta de demonstração (palavra-passe "password"); não é recriada se já existir
+        $user = User::where('email', 'demo@example.com')->first()
             ?? User::factory()->create([
-                'name' => 'Nuno',
-                'email' => 'nunosalavessa@hotmail.com',
+                'name' => 'Demo',
+                'email' => 'demo@example.com',
             ]);
 
         // Tarefas de exemplo, só na primeira vez

@@ -37,10 +37,11 @@ return [
     'anthropic' => [
         'key' => env('ANTHROPIC_API_KEY'),
 
-        // Modelo usado pelo assistente (sugestões de atividades)
+        // Modelo usado pelo assistente (sugestões de atividades e criação de tarefas por frase)
         'model' => env('ANTHROPIC_MODEL', 'claude-haiku-5-5'),
 
-        // Deixa o modelo pesquisar na web antes de sugerir (mais lento e com custo por pesquisa)
+        // Deixa o modelo pesquisar na web antes de sugerir atividades (mais lento e com custo por pesquisa);
+        // não se aplica às tarefas por frase
         'web_search' => (bool) env('ANTHROPIC_WEB_SEARCH', true),
 
         // Segundos de espera por cada pedido à API (um valor vazio não pode significar "sem limite")

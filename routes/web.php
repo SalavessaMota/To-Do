@@ -15,7 +15,7 @@ Route::get('/dashboard', [HomeController::class, 'index'])
     ->middleware(['auth', 'verified'])
     ->name('dashboard');
 
-// As tarefas e as sugestões exigem o email verificado; as definições da conta (settings.php) não,
+// As tarefas e as sugestões exigem o email verificado; o perfil, a palavra-passe e o aspeto (settings.php) não,
 // para quem ainda não verificou poder corrigir o email ou apagar a conta.
 Route::middleware(['auth', 'verified'])->group(function () {
     // Rotas com segmentos fixos antes do resource, para não serem lidas como {task}

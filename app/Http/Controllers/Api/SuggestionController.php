@@ -11,6 +11,10 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Symfony\Component\HttpFoundation\Response;
 
+/**
+ * Sugestões de atividades por cidade e interesses, pedidas ao assistente de IA.
+ * Cada pedido tem custo, por isso há um período de espera por utilizador e tetos diários.
+ */
 class SuggestionController extends Controller
 {
     /** Segundos de espera entre pedidos de sugestões do mesmo utilizador. */

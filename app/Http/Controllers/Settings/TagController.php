@@ -13,6 +13,9 @@ use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
+/**
+ * Gestão das etiquetas do utilizador. As regras de validação estão no TagRequest e a autorização na TagPolicy.
+ */
 class TagController extends Controller
 {
     /**

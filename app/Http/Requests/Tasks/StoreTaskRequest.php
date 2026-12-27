@@ -4,6 +4,9 @@ namespace App\Http\Requests\Tasks;
 
 use Closure;
 
+/**
+ * Criação de uma tarefa: a data é obrigatória e, tal como a hora de início, não pode estar no passado.
+ */
 class StoreTaskRequest extends TaskRequest
 {
     /**
@@ -17,7 +20,7 @@ class StoreTaskRequest extends TaskRequest
         $rules = [
             ...$this->detailRules(),
             ...$this->scheduleRules(),
-            // Ao criar, a data é obrigatória (como sempre foi no formulário); só na edição pode ficar vazia
+            // Ao criar, a data é obrigatória e não pode ser no passado; só na edição pode ficar vazia
             'due_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.$today],
         ];
 

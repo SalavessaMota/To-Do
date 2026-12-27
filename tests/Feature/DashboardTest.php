@@ -5,12 +5,12 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
-test('guests are redirected to the login page', function () {
+test('os visitantes são encaminhados para o login', function () {
     $response = $this->get('/dashboard');
     $response->assertRedirect('/login');
 });
 
-test('authenticated users can visit the dashboard', function () {
+test('quem tem sessão iniciada pode abrir a página inicial', function () {
     $user = User::factory()->create();
     $this->actingAs($user);
 

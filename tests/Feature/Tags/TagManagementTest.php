@@ -44,7 +44,7 @@ it('cria uma etiqueta e limpa os espaços do nome', function () {
         ->and($tag->color)->toBe('green');
 });
 
-it('recusa um nome repetido, sem distinguir maiúsculas nem acentuadas maiúsculas', function () {
+it('recusa um nome repetido, sem distinguir maiúsculas de minúsculas, também nas letras acentuadas', function () {
     Tag::factory()->for($this->user)->create(['name' => 'Família']);
 
     $this->post(route('tags.store'), ['name' => 'FAMÍLIA', 'color' => 'blue'])

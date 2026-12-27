@@ -18,7 +18,7 @@ use Inertia\Response;
 class NewPasswordController extends Controller
 {
     /**
-     * Show the password reset page.
+     * Página para repor a palavra-passe.
      */
     public function create(Request $request): Response
     {
@@ -29,7 +29,7 @@ class NewPasswordController extends Controller
     }
 
     /**
-     * Handle an incoming new password request.
+     * Repõe a palavra-passe com o token recebido por email.
      *
      * @throws ValidationException
      */
@@ -41,9 +41,7 @@ class NewPasswordController extends Controller
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
         ]);
 
-        // Here we will attempt to reset the user's password. If it is successful we
-        // will update the password on an actual user model and persist it to the
-        // database. Otherwise we will parse the error and return the response.
+        // Tenta repor a palavra-passe; em caso de sucesso, o callback grava-a no utilizador.
         $status = Password::reset(
             $request->only('email', 'password', 'password_confirmation', 'token'),
             function ($user) use ($request) {
@@ -52,7 +50,7 @@ class NewPasswordController extends Controller
                     'remember_token' => Str::random(60),
                 ])->save();
 
-                // Quem repõe a palavra-passe pode estar a recuperar a conta de outra pessoa que lá entrou:
+                // Quem repõe a palavra-passe pode estar a recuperar a conta depois de outra pessoa lá ter entrado:
                 // as sessões abertas deixam de valer (com sessões em base de dados, que é o caso por omissão).
                 if (config('session.driver') === 'database') {
                     DB::table(config('session.table', 'sessions'))->where('user_id', $user->getAuthIdentifier())->delete();
@@ -66,9 +64,7 @@ class NewPasswordController extends Controller
             }
         );
 
-        // If the password was successfully reset, we will redirect the user back to
-        // the application's home authenticated view. If there is an error we can
-        // redirect them back to where they came from with their error message.
+        // Com sucesso, segue para o login com a mensagem; caso contrário, volta ao formulário com o erro.
         if ($status == Password::PasswordReset) {
             return to_route('login')->with('status', __($status));
         }

@@ -53,9 +53,9 @@ const DATE_FORMATS: Record<DateStyle, Intl.DateTimeFormatOptions> = {
     short: { day: '2-digit', month: '2-digit' },
     // 17 de junho de 2026
     long: { day: 'numeric', month: 'long', year: 'numeric' },
-    // quarta-feira, 17 de junho de 2026
+    // Quarta-feira, 17 de junho de 2026
     full: { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' },
-    // qua., 17/06
+    // Dia da semana abreviado, dia e mês (a forma exata depende do browser)
     weekday: { weekday: 'short', day: 'numeric', month: 'short' },
 };
 
@@ -90,6 +90,7 @@ export function formatDuration(start: string | null | undefined, end: string | n
     const [endHours, endMinutes] = end.split(':').map(Number);
 
     let minutes = endHours * 60 + endMinutes - (startHours * 60 + startMinutes);
+    // Fim antes do início: a duração conta como passando pela meia-noite
     if (minutes < 0) minutes += 24 * 60;
 
     const hours = Math.floor(minutes / 60);
@@ -106,6 +107,7 @@ export interface WeekDay {
 /** Os sete dias da semana de um dado dia (Y-m-d, por omissão hoje), de segunda a domingo. */
 export function currentWeekDays(todayString: string = todayLocal()): WeekDay[] {
     const today = parseLocalDate(todayString);
+    // getDay() começa no domingo (0): (dia + 6) % 7 dá os dias passados desde segunda-feira
     const monday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - ((today.getDay() + 6) % 7));
 
     return Array.from({ length: 7 }, (_, index) => {

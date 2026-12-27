@@ -80,6 +80,7 @@ class AnthropicTaskAssistant implements TaskAssistant
 
         return collect($data['suggestions'])
             ->filter(fn ($suggestion) => is_string($suggestion))
+            // O prompt pede 120 caracteres; corta-se aos 250 por segurança, abaixo dos 255 do título de uma tarefa
             ->map(fn (string $suggestion) => Str::limit(trim($suggestion), 250, ''))
             ->filter()
             ->take(self::SUGGESTIONS)
@@ -156,6 +157,9 @@ class AnthropicTaskAssistant implements TaskAssistant
         ];
     }
 
+    /**
+     * O valor sem espaços nas pontas se tiver a forma pedida; caso contrário, vazio.
+     */
     private function matching(mixed $value, string $pattern): string
     {
         return is_string($value) && preg_match($pattern, trim($value)) ? trim($value) : '';
@@ -222,7 +226,8 @@ class AnthropicTaskAssistant implements TaskAssistant
         $started = microtime(true);
 
         // "direct": a pesquisa é chamada diretamente pelo modelo, sem passar por execução de código
-        // no servidor. É mais simples e barato, e um turno pausado retoma-se só com as mensagens.
+        // no servidor. É mais simples e barato, e um turno pausado retoma-se com as mensagens
+        // (e o contentor, se a API devolver um).
         $tools = $webSearch
             ? [WebSearchTool20260318::with(maxUses: self::MAX_WEB_SEARCHES, allowedCallers: ['direct'])]
             : null;
@@ -230,7 +235,7 @@ class AnthropicTaskAssistant implements TaskAssistant
         try {
             for ($attempt = 0; $attempt <= self::MAX_CONTINUATIONS; $attempt++) {
                 // Só se retoma um turno pausado enquanto o tempo gasto couber no de um pedido: no pior caso
-                // são dois tempos limite seguidos, abaixo do tempo máximo de execução do PHP.
+                // são dois tempos limite seguidos (50 s por omissão), que têm de caber no max_execution_time do servidor.
                 if ($attempt > 0 && microtime(true) - $started > $this->timeout) {
                     throw new AssistantUnavailable('O pedido demorou demasiado (turno pausado).', transient: true);
                 }
@@ -306,14 +311,13 @@ class AnthropicTaskAssistant implements TaskAssistant
     }
 
     /**
-     * Com saída estruturada, o JSON vem no último bloco de texto da resposta
-     * (antes dele podem vir blocos de thinking e de pesquisa na web).
+     * Com saída estruturada, o JSON vem nos últimos blocos de texto da resposta: antes podem vir blocos
+     * de thinking e de pesquisa na web e, com citações, o texto vem repartido por vários.
      *
      * @return array<string, mixed>
      */
     private function decode(Message $message): array
     {
-        // Junta os blocos de texto finais: com citações da pesquisa, o texto pode vir repartido por vários
         $json = '';
 
         foreach (array_reverse($message->content) as $block) {

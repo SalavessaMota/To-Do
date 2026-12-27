@@ -63,6 +63,7 @@ const toggleButton = ref<InstanceType<typeof Button> | null>(null);
 
 watch(enabled, () => {
     if (ready.value) {
+        // Só depois de o botão novo estar na página
         setTimeout(() => (toggleButton.value?.$el as HTMLElement | undefined)?.focus());
     }
 });

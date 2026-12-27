@@ -14,7 +14,7 @@ use Inertia\Response;
 class PasswordController extends Controller
 {
     /**
-     * Show the user's password settings page.
+     * Página de definições da palavra-passe.
      */
     public function edit(Request $request): Response
     {
@@ -25,7 +25,7 @@ class PasswordController extends Controller
     }
 
     /**
-     * Update the user's password.
+     * Altera a palavra-passe, depois de confirmada a atual.
      */
     public function update(Request $request): RedirectResponse
     {

@@ -11,7 +11,8 @@ use Illuminate\Support\Facades\RateLimiter;
 use Throwable;
 
 /**
- * Envia os lembretes das tarefas cuja hora de lembrete já chegou. Corre todos os minutos (ver routes/console.php).
+ * Envia os lembretes (email e, para quem as ativou, notificação push) das tarefas cuja hora de lembrete
+ * já chegou. Corre todos os minutos (ver routes/console.php).
  */
 class SendTaskReminders extends Command
 {
@@ -23,7 +24,7 @@ class SendTaskReminders extends Command
 
     protected $signature = 'tasks:send-reminders';
 
-    protected $description = 'Envia por email os lembretes das tarefas cuja hora já chegou';
+    protected $description = 'Envia os lembretes (email e push) das tarefas cuja hora já chegou';
 
     /**
      * Tarefas cujo email saiu nesta execução e que ainda vão receber a notificação push.
@@ -39,7 +40,7 @@ class SendTaskReminders extends Command
         $this->pending = [];
 
         // A hora do lembrete depende do fuso horário de cada utilizador, por isso é calculada em PHP.
-        // A consulta só afasta o que não pode estar na hora: tarefas de daqui a mais de três dias
+        // A consulta só exclui o que ainda não pode estar na hora: tarefas de daqui a mais de três dias
         // (o lembrete mais antecipado é de um dia, mais a diferença máxima entre fusos).
         Task::query()
             ->whereNotNull('remind_minutes_before')

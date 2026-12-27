@@ -12,7 +12,7 @@ import { computed, ref } from 'vue';
 
 const imageMissing = ref(false);
 
-// Quem já tem sessão iniciada vai direto para as suas tarefas
+// Com sessão iniciada, os botões de entrar e de criar conta dão lugar ao atalho para as tarefas
 const signedIn = computed(() => !!usePage<SharedData>().props.auth?.user);
 
 const features = [

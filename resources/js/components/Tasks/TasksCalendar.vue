@@ -16,11 +16,13 @@ import { router } from '@inertiajs/vue3';
 import axios from 'axios';
 import { ref } from 'vue';
 
+/**
+ * Calendário das tarefas (FullCalendar). Pede as tarefas ao servidor para o intervalo visível,
+ * abre os detalhes ao clicar e guarda a nova data ou hora ao arrastar ou redimensionar.
+ */
 const { toast } = useToast();
 
-/**
- * Estado da tarefa selecionada e controlo do modal
- */
+// Tarefa aberta no diálogo de detalhes
 const selectedTask = ref<Task | null>(null);
 const showModal = ref(false);
 
@@ -45,8 +47,8 @@ function toEvent(task: Task): EventInput {
         allDay: !task.start_time,
         // Uma tarefa de dia inteiro ocupa um só dia: pode ser arrastada, mas não esticada
         durationEditable: !!task.start_time,
-        // Fundo suave na cor da prioridade (o '33' é a opacidade) e margem na cor cheia: os eventos
-        // distinguem-se sem abafarem o resto da página
+        // Fundo suave na cor da prioridade ('33' em hexadecimal = 20% de opacidade) e rebordo na cor cheia:
+        // os eventos distinguem-se sem abafarem o resto da página
         backgroundColor: priorityOf(task.priority).hex + '33',
         borderColor: priorityOf(task.priority).hex,
         extendedProps: { task },
@@ -120,20 +122,18 @@ async function reschedule(info: EventDropArg | EventResizeDoneArg) {
     }
 }
 
-// Em ecrãs estreitos os cabeçalhos da semana ("seg., 21/12") sobrepunham-se: ficam só a inicial e o dia
+// Ecrã estreito (abaixo de sm). Lido uma vez ao montar: rodar o telemóvel não muda a vista inicial.
 const isNarrow = window.matchMedia('(max-width: 639px)').matches;
 
 // Fica falso até o calendário aparecer pela primeira vez
 let calendarShown = false;
 const calendarCard = ref<HTMLElement | null>(null);
 
-/**
- * Opções de configuração do FullCalendar
- */
 const calendarOptions: CalendarOptions = {
     plugins: [dayGridPlugin, interactionPlugin, timeGridPlugin, listPlugin],
     // No telemóvel a grelha da semana fica ilegível: abre-se em lista
     initialView: isNarrow ? 'listWeek' : 'timeGridWeek',
+    // Os cabeçalhos da semana ("seg., 21/12") sobrepunham-se: ficam só a inicial e o dia
     views: isNarrow ? { timeGridWeek: { dayHeaderFormat: { weekday: 'narrow', day: 'numeric' } } } : {},
     slotLabelInterval: '01:00',
     slotMinTime: '00:00:00',
@@ -234,6 +234,7 @@ const calendarOptions: CalendarOptions = {
 /*
  * O FullCalendar é pintado com as cores do tema da aplicação (variáveis de app.css),
  * por isso acompanha o modo claro e o escuro sem regras à parte.
+ * Sem "scoped": o FullCalendar cria o seu próprio HTML, que os estilos com âmbito não alcançam.
  */
 .fc {
     --fc-border-color: hsl(var(--border));
@@ -254,11 +255,12 @@ const calendarOptions: CalendarOptions = {
     font-size: 0.875rem;
 }
 
+/* O texto de um evento curto não sai da caixa */
 .fc-event {
     overflow: clip;
 }
 
-/* Margem esquerda mais grossa, na cor da prioridade */
+/* Só o rebordo esquerdo, mais grosso, na cor da prioridade */
 .fc .fc-timegrid-event,
 .fc .fc-daygrid-block-event {
     border-width: 0 0 0 3px;
@@ -353,6 +355,7 @@ const calendarOptions: CalendarOptions = {
     overflow: hidden;
 }
 
+/* Sem a linha das meias horas: só as horas certas têm traço */
 .fc-timegrid-slot-minor {
     border: none !important;
 }

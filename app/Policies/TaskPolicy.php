@@ -5,6 +5,9 @@ namespace App\Policies;
 use App\Models\Task;
 use App\Models\User;
 
+/**
+ * Só o dono pode ver, alterar, eliminar ou recuperar uma tarefa.
+ */
 class TaskPolicy
 {
     public function view(User $user, Task $task): bool

@@ -83,6 +83,7 @@ abstract class TaskRequest extends FormRequest
             'remind_minutes_before' => ['nullable', 'integer', Rule::in(Task::REMINDER_OPTIONS), $this->needsDate('Para receber um lembrete, escolha uma data.'), $this->reminderStillAhead()],
             'tags' => ['nullable', 'array', 'max:'.Tag::MAX_PER_TASK],
             ...$this->subtaskRules(),
+            // No máximo 10 ficheiros por pedido, de 10 MB cada (10240 KB)
             'attachments' => ['nullable', 'array', 'max:10'],
             'attachments.*' => ['file', 'mimes:'.implode(',', self::ATTACHMENT_EXTENSIONS), 'max:10240'],
         ];
@@ -167,6 +168,9 @@ abstract class TaskRequest extends FormRequest
         };
     }
 
+    /**
+     * As datas são Y-m-d, por isso comparam-se como texto.
+     */
     private function endsOnOrAfterDueDate(): Closure
     {
         return function (string $attribute, mixed $value, Closure $fail): void {
@@ -178,6 +182,9 @@ abstract class TaskRequest extends FormRequest
         };
     }
 
+    /**
+     * As horas são H:i, por isso comparam-se como texto.
+     */
     protected function endsAfterStart(): Closure
     {
         return function (string $attribute, mixed $value, Closure $fail): void {

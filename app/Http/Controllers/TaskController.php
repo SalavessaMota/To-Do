@@ -24,6 +24,10 @@ use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
+/**
+ * Tarefas do utilizador: lista, calendário, exportação, criação, edição, reciclagem, anexos e ações rápidas.
+ * A autorização é feita pela TaskPolicy e pela TaskFilePolicy.
+ */
 class TaskController extends Controller
 {
     /**
@@ -32,7 +36,7 @@ class TaskController extends Controller
     private const EXPORT_LIMIT = 5000;
 
     /**
-     * Lista as tarefas com base nos filtros fornecidos (estado, prioridade, data).
+     * Lista as tarefas pelos filtros do pedido (estado, prioridade, data, etiqueta e texto), até ao limite pedido.
      */
     public function index(TaskFilterRequest $request): Response
     {
@@ -49,14 +53,15 @@ class TaskController extends Controller
             ->orderBy('start_time')
             ->orderBy('id');
 
-        // Pede-se uma tarefa a mais do que o limite só para saber se ainda há mais por mostrar
         $terms = TaskSearch::terms($filters['q']);
 
         if ($terms !== []) {
-            // O texto está cifrado: a pesquisa escolhe os ids em PHP e a consulta fica só com esses
+            // O texto está cifrado: a pesquisa escolhe os ids em PHP (um a mais do que o limite, ver abaixo)
+            // e a consulta fica só com esses
             $query->whereKey(TaskSearch::matchingIds($query, $terms, $limit + 1));
         }
 
+        // Pede-se uma tarefa a mais do que o limite só para saber se ainda há mais por mostrar
         $tasks = $query->with(['tags', 'subtasks'])->withCount('files')->limit($limit + 1)->get();
 
         return Inertia::render('Tasks/Index', [
@@ -137,7 +142,7 @@ class TaskController extends Controller
     }
 
     /**
-     * Armazena uma nova tarefa.
+     * Cria a tarefa com as etiquetas e as subtarefas; os anexos são guardados a seguir.
      */
     public function store(StoreTaskRequest $request): RedirectResponse
     {
@@ -182,7 +187,7 @@ class TaskController extends Controller
     }
 
     /**
-     * Actualiza os dados de uma tarefa.
+     * Atualiza os dados de uma tarefa, as etiquetas e as subtarefas.
      */
     public function update(UpdateTaskRequest $request, Task $task): RedirectResponse
     {
@@ -272,6 +277,8 @@ class TaskController extends Controller
      * Resposta das ações rápidas das listas (concluir, eliminar, recuperar). As listas pedem-nas em JSON
      * e recarregam os dados a seguir: um pedido destes não pode ser cancelado por outra navegação, ao
      * contrário de uma visita do Inertia. Os restantes pedidos voltam à página anterior.
+     *
+     * @param  array<string, mixed>  $extra  Campos a juntar à resposta JSON.
      */
     private function done(Request $request, array $extra = []): JsonResponse|RedirectResponse
     {
@@ -366,6 +373,10 @@ class TaskController extends Controller
         return $request->user()->tags()->orderBy('name')->get();
     }
 
+    /**
+     * Guarda os anexos enviados. Corre fora da transação: os ficheiros só vão para o disco
+     * depois de a tarefa estar gravada.
+     */
     private function storeAttachments(Request $request, Task $task): void
     {
         foreach ($request->file('attachments', []) as $file) {

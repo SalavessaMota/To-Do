@@ -9,6 +9,9 @@ import ChartDataLabels from 'chartjs-plugin-datalabels';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { Bar } from 'vue-chartjs';
 
+/**
+ * Gráfico de barras do início: tarefas de cada dia da semana, por prioridade, com o dia de hoje em destaque.
+ */
 ChartJS.register(Title, Tooltip, CategoryScale, LinearScale, BarElement, ChartDataLabels);
 
 interface ChartDay {
@@ -77,7 +80,7 @@ const data = computed<ChartData<'bar'>>(() => ({
         return {
             label: PRIORITIES[priority].label,
             data: props.chartData.map((day) => day[priority]),
-            // O dia atual fica com a cor cheia e contorno; os restantes, mais transparentes
+            // O dia atual fica com a cor cheia e contorno; os restantes, a 60% ('99' em hexadecimal)
             backgroundColor: props.chartData.map((_, index) => (index === todayIndex.value ? color : color + '99')),
             borderColor: props.chartData.map((_, index) => (index === todayIndex.value ? colors.value.today : 'transparent')),
             borderWidth: 2,

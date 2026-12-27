@@ -19,6 +19,9 @@ class PushSubscriptionController extends Controller
      */
     public const MAX_PER_USER = 10;
 
+    /**
+     * Página de definições das notificações.
+     */
     public function index(Request $request): Response
     {
         return Inertia::render('settings/Notifications', [

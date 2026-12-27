@@ -24,7 +24,7 @@ defineProps<Props>();
 
 const { dismiss } = useToast();
 
-// Tema claro, escuro ou o do sistema: escolhe-se aqui, no menu da conta
+// Tema claro, escuro ou o do sistema: atalho para a mesma escolha de Definições › Aparência
 const { appearance, updateAppearance } = useAppearance();
 
 const themes: { value: Appearance; label: string; icon: typeof Sun }[] = [

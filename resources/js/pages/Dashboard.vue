@@ -47,9 +47,8 @@ async function moveAllToToday() {
 }
 
 /**
- * Sugestões baseadas em cidade e interesses
+ * Sugestões por cidade e interesses. O formulário vem preenchido com os últimos valores usados.
  */
-// O formulário vem preenchido com a última cidade e os últimos interesses usados
 const city = ref(props.suggestionDefaults.city);
 const interests = ref(props.suggestionDefaults.interests);
 const suggestions = ref<string[]>([]);
@@ -102,9 +101,6 @@ async function getSuggestions() {
     }
 }
 
-/**
- * Criar uma nova tarefa a partir de uma sugestão
- */
 const addingSuggestion = ref<string | null>(null);
 
 function createTaskFromSuggestion(suggestion: string) {
@@ -127,7 +123,7 @@ function createTaskFromSuggestion(suggestion: string) {
     );
 }
 
-// Data de hoje formatada (ex: 28/03), no fuso horário do perfil
+// "Hoje" no fuso horário do perfil (Y-m-d) e por extenso, para o cabeçalho
 const userToday = useUserToday();
 const todayLong = formatDate(userToday, 'full');
 
@@ -204,10 +200,9 @@ const stats = computed(() => [
                 <QuickAddTask />
             </div>
 
-            <!-- Painéis de tarefas -->
-            <!-- min-w-0: sem isto as colunas da grelha crescem com o conteúdo e a página ganha scroll horizontal -->
-            <!-- motion-stagger: ao abrir a página os três painéis entram em sequência; o gráfico e as sugestões vêm a seguir -->
-            <!-- Os cartões de cada linha têm a mesma altura: o fundo fica alinhado -->
+            <!-- Painéis de tarefas. Ao abrir a página entram em sequência (motion-stagger); o gráfico e as sugestões vêm a seguir.
+                 min-w-0 em cada coluna: sem isto a grelha cresce com o conteúdo e a página ganha scroll horizontal.
+                 Os cartões de cada linha têm a mesma altura, para o fundo ficar alinhado. -->
             <div class="motion-stagger grid gap-4 xl:grid-cols-3">
                 <div class="min-w-0">
                     <TaskListPanel

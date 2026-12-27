@@ -39,7 +39,7 @@ export interface Task {
     recurrence?: TaskRecurrence | null;
     /** Último dia (Y-m-d) em que ainda se repete; nulo se não tem fim */
     recurrence_until?: string | null;
-    /** Minutos de antecedência do lembrete por email (0 = na hora); nulo se não tem lembrete */
+    /** Minutos de antecedência do lembrete (0 = na hora); nulo se não tem lembrete */
     remind_minutes_before?: number | null;
     updated_at?: string;
     files_count?: number;

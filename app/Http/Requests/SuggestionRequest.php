@@ -4,6 +4,9 @@ namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
 
+/**
+ * Cidade e interesses para o pedido de sugestões de atividades.
+ */
 class SuggestionRequest extends FormRequest
 {
     public function authorize(): bool

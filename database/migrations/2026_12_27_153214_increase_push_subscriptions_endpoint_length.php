@@ -5,6 +5,10 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use NotificationChannels\WebPush\PushSubscription;
 
+/**
+ * Publicada pelo package laravel-notification-channels/webpush. Só altera instalações em que
+ * a tabela foi criada com o tamanho antigo do endereço (500).
+ */
 return new class extends Migration
 {
     /**

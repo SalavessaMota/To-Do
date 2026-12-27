@@ -8,6 +8,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
+/**
+ * Anexo de uma tarefa. O ficheiro está no disco privado; apagar o registo apaga-o do disco.
+ */
 class TaskFile extends Model
 {
     /**
@@ -60,6 +63,7 @@ class TaskFile extends Model
     public static function safeName(string $name, ?string $extension = null): string
     {
         $name = trim(str_replace(['/', '\\', '%'], '-', $name));
+        // Limite de 200 caracteres, abaixo dos 255 da coluna
         $name = mb_substr($name, 0, 200);
 
         if (trim(Str::ascii($name), " .-\t\n\r") === '') {

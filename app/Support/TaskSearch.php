@@ -41,7 +41,6 @@ class TaskSearch
     {
         $ids = [];
 
-        // Em blocos de 500: no MySQL um cursor traria todas as linhas para memória antes da primeira
         $base = $query->clone()->toBase()->select(['tasks.id', 'tasks.title', 'tasks.notes']);
 
         // A leitura em blocos precisa de uma ordem estável
@@ -49,6 +48,7 @@ class TaskSearch
             $base->orderBy('tasks.id');
         }
 
+        // Em blocos de 500: no MySQL um cursor traria todas as linhas para memória antes da primeira
         $rows = $base->lazy(500);
 
         foreach ($rows as $row) {
@@ -70,6 +70,9 @@ class TaskSearch
         return $ids;
     }
 
+    /**
+     * Texto em minúsculas e sem acentos, para comparar.
+     */
     public static function normalize(string $text): string
     {
         // Tira os acentos mas mantém o que não tem equivalente em ASCII (emojis, outros alfabetos):

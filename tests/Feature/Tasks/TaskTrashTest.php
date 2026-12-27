@@ -88,7 +88,7 @@ it('tem a limpeza da reciclagem agendada', function () {
 });
 
 it('não apaga os anexos se a conta não chegar a ser apagada', function () {
-    // Uma falha a meio da eliminação da conta desfaz tudo, incluindo os ficheiros
+    // Uma falha a meio desfaz a eliminação da conta; os ficheiros só saem do disco depois do commit, por isso ficam intactos
     User::deleted(fn () => throw new RuntimeException('falha simulada'));
 
     $this->withoutExceptionHandling();

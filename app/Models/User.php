@@ -12,6 +12,7 @@ use Illuminate\Notifications\Notifiable;
 use NotificationChannels\WebPush\HasPushSubscriptions;
 
 /**
+ * Utilizador da aplicação. O fuso horário decide que dia é "hoje" e a hora dos lembretes.
  * O email tem de ser verificado antes de se poder usar as tarefas (ver o middleware "verified" nas rotas).
  */
 class User extends Authenticatable implements MustVerifyEmail
@@ -22,7 +23,7 @@ class User extends Authenticatable implements MustVerifyEmail
     public const DEFAULT_TIMEZONE = 'Europe/Lisbon';
 
     /**
-     * The attributes that are mass assignable.
+     * Atributos que podem ser preenchidos em massa.
      *
      * @var list<string>
      */
@@ -34,7 +35,7 @@ class User extends Authenticatable implements MustVerifyEmail
     ];
 
     /**
-     * The attributes that should be hidden for serialization.
+     * Atributos que não são enviados para o front-end.
      *
      * @var list<string>
      */
@@ -47,7 +48,7 @@ class User extends Authenticatable implements MustVerifyEmail
     ];
 
     /**
-     * Get the attributes that should be cast.
+     * Conversões de tipo dos atributos.
      *
      * @return array<string, string>
      */

@@ -5,6 +5,9 @@ namespace App\Policies;
 use App\Models\Tag;
 use App\Models\User;
 
+/**
+ * Só o dono pode alterar ou apagar uma etiqueta.
+ */
 class TagPolicy
 {
     public function update(User $user, Tag $tag): bool

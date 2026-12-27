@@ -7,6 +7,9 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
+/**
+ * Página inicial: tarefas atrasadas, de hoje e futuras, e o gráfico da semana por prioridade.
+ */
 class HomeController extends Controller
 {
     public function index(Request $request): Response

@@ -53,6 +53,7 @@ interface SubtaskField {
     completed: boolean;
 }
 
+// O mesmo limite do servidor (Subtask::MAX_PER_TASK)
 const MAX_SUBTASKS = 30;
 
 let nextSubtaskKey = 0;
@@ -115,13 +116,16 @@ function removeSubtask(index: number) {
     }
 }
 
+/**
+ * Repetição e lembrete; a seguir, o que se envia das subtarefas e os erros delas
+ */
 // O botão de limpar desaparece ao ser usado: o foco passa para o campo, em vez de se perder
 function clearRecurrenceUntil() {
     form.recurrence_until = '';
     document.getElementById('recurrence_until')?.focus();
 }
 
-// Repetição tal como o servidor a espera: vazia se a tarefa não se repete, e nesse caso sem data de fim
+// Repetição e lembrete tal como o servidor os espera: vazios quando não existem; sem repetição também não há data de fim
 function recurrencePayload() {
     const repeats = form.recurrence !== 'none';
 
@@ -143,6 +147,9 @@ const subtaskErrors = computed(
     () => Object.entries(form.errors as Record<string, string>).find(([key]) => key === 'subtasks' || key.startsWith('subtasks.'))?.[1],
 );
 
+/**
+ * Etiquetas: manter a escolha em ordem
+ */
 // A lista segue sempre a ordem das etiquetas disponíveis: desligar e voltar a ligar uma etiqueta
 // deixa o formulário igual ao que estava, sem contar como alteração
 function toggleTag(id: number) {
@@ -461,13 +468,11 @@ function submit() {
     >
         <div class="flex min-w-0 flex-col gap-5">
             <section class="flex flex-col gap-5 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5">
-                <!-- Título -->
                 <div class="grid gap-2">
                     <Label for="title">Título</Label>
                     <Input id="title" type="text" v-model="form.title" placeholder="Digite o título da tarefa" required />
                     <InputError :message="form.errors.title" />
                 </div>
-                <!-- Notas -->
                 <div class="grid gap-2">
                     <Label for="notes">Notas</Label>
                     <Textarea ref="notesField" id="notes" v-model="form.notes" placeholder="Notas (opcional)" rows="3" />
@@ -475,10 +480,9 @@ function submit() {
                 </div>
             </section>
             <section class="flex flex-col gap-5 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5">
-                <!-- Subtarefas -->
                 <div class="grid gap-2">
-                    <!-- Durante o envio a lista fica bloqueada: no fim é substituída pela que o servidor devolve -->
                     <p id="subtasks_label" class="text-sm font-medium leading-none">Subtarefas</p>
+                    <!-- Durante o envio a lista fica bloqueada: no fim é substituída pela que o servidor devolve -->
                     <ul v-if="form.subtasks.length > 0" class="grid gap-2" aria-labelledby="subtasks_label">
                         <li v-for="(subtask, index) in form.subtasks" :key="subtask.key" class="flex items-center gap-2">
                             <input
@@ -565,7 +569,6 @@ function submit() {
         <div class="flex min-w-0 flex-col gap-5">
             <section class="flex flex-col gap-5 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5">
                 <h2 class="text-sm font-semibold">Quando</h2>
-                <!-- Data -->
                 <div class="grid gap-2">
                     <Label id="due_date_label" for="due_date">Data para Realização</Label>
                     <div class="flex gap-2">
@@ -594,7 +597,6 @@ function submit() {
                     </div>
                     <InputError :message="form.errors.due_date" />
                 </div>
-                <!-- Horas -->
                 <!-- items-start: a mensagem de erro de um dos campos não desalinha o outro -->
                 <!-- Lado a lado só quando a coluna tem largura para isso: entre lg e 2xl a coluna da direita é estreita -->
                 <div class="grid items-start gap-5 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2">
@@ -634,7 +636,6 @@ function submit() {
                         <InputError :message="form.errors.end_time" />
                     </div>
                 </div>
-                <!-- Repetição -->
                 <!-- Lado a lado só quando a coluna tem largura para isso: entre lg e 2xl a coluna da direita é estreita -->
                 <div class="grid items-start gap-5 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2">
                     <div class="grid gap-2">
@@ -678,7 +679,6 @@ function submit() {
                         Ao concluir a tarefa, é criada a ocorrência seguinte, com as mesmas etiquetas e subtarefas.
                     </p>
                 </div>
-                <!-- Lembrete -->
                 <div class="grid gap-2">
                     <Label for="reminder">Lembrete</Label>
                     <Select v-model="form.reminder">
@@ -704,7 +704,6 @@ function submit() {
             </section>
             <section class="flex flex-col gap-5 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5">
                 <h2 class="text-sm font-semibold">Organização</h2>
-                <!-- Prioridade -->
                 <div class="grid gap-2">
                     <Label for="priority">Prioridade</Label>
                     <Select v-model="form.priority">
@@ -737,7 +736,6 @@ function submit() {
                     </Select>
                     <InputError :message="form.errors.completed" />
                 </div>
-                <!-- Etiquetas -->
                 <div class="grid gap-2">
                     <p id="tags_label" class="text-sm font-medium leading-none">Etiquetas</p>
                     <div v-if="availableTags.length > 0" class="flex flex-wrap gap-2" role="group" aria-labelledby="tags_label">
@@ -770,15 +768,14 @@ function submit() {
             </section>
         </div>
 
-        <!-- Ações -->
         <!-- Fica colada ao fundo do ecrã: guardar está sempre à mão, por comprido que o formulário seja.
-             No telemóvel fica acima da barra de navegação inferior. -->
+             No telemóvel fica acima da barra de navegação inferior (bottom-16 = os 56 px da barra mais folga);
+             769 px é o limite a partir do qual essa barra deixa de existir (ver MobileNav). -->
         <div class="sticky bottom-16 z-10 flex gap-3 rounded-xl border border-border bg-card p-3 shadow-md min-[769px]:bottom-4 lg:col-span-2">
             <Button variant="outline" class="flex-1 sm:flex-none" as-child>
                 <Link :href="route('tasks.index')" prefetch>Ir para as tarefas</Link>
             </Button>
             <Button type="submit" class="flex-1 sm:ml-auto sm:flex-none sm:px-8" :disabled="form.processing">
-                <!-- Só visível enquanto o pedido corre -->
                 <LoaderCircle v-if="form.processing" class="h-4 w-4 animate-spin" aria-hidden="true" />
                 {{ isEditing ? 'Atualizar Tarefa' : 'Guardar tarefa' }}
             </Button>

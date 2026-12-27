@@ -6,12 +6,25 @@ use App\Models\Task;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
+/**
+ * Filtros e paginação da lista de tarefas.
+ */
 class TaskFilterRequest extends FormRequest
 {
+    /**
+     * Tarefas mostradas de cada vez.
+     */
     public const PAGE_SIZE = 50;
 
+    /**
+     * Limite máximo que "Carregar mais" pode pedir.
+     */
     public const MAX_LIMIT = 1000;
 
+    /**
+     * Parâmetros que contam como filtro. "limit" fica de fora: carregar mais sem filtros
+     * continua a mostrar as tarefas de hoje.
+     */
     private const KEYS = ['state', 'priority', 'due_date', 'tag', 'q'];
 
     public function authorize(): bool

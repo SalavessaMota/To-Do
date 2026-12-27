@@ -13,10 +13,8 @@ import { Bell, CalendarCheck, CalendarDays, ChevronDown, Clock, Eye, ListChecks,
 import { computed, inject } from 'vue';
 
 /**
- * Props recebidas:
- * - task: a tarefa a exibir
- * - isExpanded: estado de expansão do painel de detalhes
- * - showDate: mostra a data na linha de metadados
+ * Linha de uma tarefa numa lista: visto, título, metadados e um painel de detalhes que abre na própria linha.
+ * As ações que mexem em dados (concluir, subtarefas, passar para hoje) vêm de useTaskActions; sem ele, a linha é só de leitura.
  */
 const props = withDefaults(
     defineProps<{
@@ -152,6 +150,7 @@ function toggleComplete() {
                         (showDate && task.due_date) ||
                         timeRange ||
                         recurrence ||
+                        reminder ||
                         subtasks.length > 0 ||
                         (task.files_count ?? 0) > 0 ||
                         (task.tags && task.tags.length)

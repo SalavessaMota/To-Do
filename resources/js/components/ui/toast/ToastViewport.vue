@@ -3,6 +3,8 @@ import { cn } from '@/lib/utils'
 import { ToastViewport, type ToastViewportProps } from 'reka-ui'
 import { computed, type HTMLAttributes } from 'vue'
 
+// Alterado em relação ao shadcn-vue: os avisos aparecem sempre em cima, à direita
+// (em baixo tapavam a barra de guardar do formulário e a barra de navegação do telemóvel)
 const props = defineProps<ToastViewportProps & { class?: HTMLAttributes['class'] }>()
 
 const delegatedProps = computed(() => {

@@ -112,8 +112,8 @@ html {
     }
 
     body {
-        /* Números alinhados em colunas (datas, horas, contadores) e letras mais nítidas */
         @apply bg-background text-foreground antialiased;
+        /* Variantes da Inter: "a" de um só andar (cv11) e algarismos abertos (ss01), mais legíveis em tamanhos pequenos */
         font-feature-settings: 'cv11', 'ss01';
     }
 
