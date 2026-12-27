@@ -43,7 +43,7 @@ return [
         // A aplicação instalada abre no início; sem sessão, o Laravel encaminha para o login
         'start_url' => '/dashboard',
         'background_color' => '#ffffff',
-        'theme_color' => '#000000',
+        'theme_color' => '#4f46e5',
         'display' => 'standalone',
         'orientation' => 'any',
         'status_bar' => 'black',
