@@ -196,7 +196,7 @@ function groupTitle(date: string): string {
                         </button>
                     </div>
 
-                    <div class="gap-1.5" :class="filtersOpen ? 'grid' : 'hidden sm:grid'">
+                    <div class="gap-1.5" :class="filtersOpen ? 'motion-rise-mobile grid' : 'hidden sm:grid'">
                         <Label for="filter-state">Estado</Label>
                         <Select v-model="filters.state">
                             <SelectTrigger id="filter-state"><SelectValue placeholder="Todos os estados" /></SelectTrigger>
@@ -210,7 +210,7 @@ function groupTitle(date: string): string {
                         </Select>
                     </div>
 
-                    <div class="gap-1.5" :class="filtersOpen ? 'grid' : 'hidden sm:grid'">
+                    <div class="gap-1.5" :class="filtersOpen ? 'motion-rise-mobile grid' : 'hidden sm:grid'">
                         <Label for="filter-priority">Prioridade</Label>
                         <Select v-model="filters.priority">
                             <SelectTrigger id="filter-priority"><SelectValue placeholder="Todas as prioridades" /></SelectTrigger>
@@ -226,7 +226,7 @@ function groupTitle(date: string): string {
                     </div>
 
                     <!-- Só aparece a quem já criou etiquetas -->
-                    <div v-if="tags.length > 0" class="gap-1.5" :class="filtersOpen ? 'grid' : 'hidden sm:grid'">
+                    <div v-if="tags.length > 0" class="gap-1.5" :class="filtersOpen ? 'motion-rise-mobile grid' : 'hidden sm:grid'">
                         <Label for="filter-tag">Etiqueta</Label>
                         <Select v-model="filters.tag">
                             <SelectTrigger id="filter-tag"><SelectValue placeholder="Todas as etiquetas" /></SelectTrigger>
@@ -239,7 +239,7 @@ function groupTitle(date: string): string {
                         </Select>
                     </div>
 
-                    <div class="gap-1.5" :class="filtersOpen ? 'grid' : 'hidden sm:grid'">
+                    <div class="gap-1.5" :class="filtersOpen ? 'motion-rise-mobile grid' : 'hidden sm:grid'">
                         <Label for="filter-due-date">Data</Label>
                         <Input id="filter-due-date" v-model="filters.due_date" type="date" />
                     </div>

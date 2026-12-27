@@ -98,7 +98,7 @@ function toggleComplete() {
 
 <template>
     <article
-        class="group relative overflow-hidden rounded-lg border border-border bg-card shadow-sm transition-colors hover:border-input"
+        class="group relative overflow-hidden rounded-lg border border-border bg-card shadow-sm transition-[color,background-color,border-color,transform] duration-150 hover:border-input [@media(hover:hover)]:hover:shadow-md motion-safe:[@media(hover:hover)]:hover:-translate-y-px"
         :class="{ 'bg-muted/40': completed }"
     >
         <!-- A barra à esquerda tem a cor da prioridade; o nome aparece ao passar o rato e, para leitores de ecrã, em texto -->

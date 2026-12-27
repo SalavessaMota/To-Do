@@ -4,6 +4,7 @@
  */
 import AppLogoIcon from '@/components/AppLogoIcon.vue';
 import { Button } from '@/components/ui/button';
+import { vReveal } from '@/lib/reveal';
 import type { SharedData } from '@/types';
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import { ArrowRight, BellRing, CalendarDays, ListChecks, Repeat, Search, Sparkles } from 'lucide-vue-next';
@@ -135,10 +136,11 @@ const features = [
             <!-- O que a aplicação faz -->
             <section class="border-t border-border bg-muted/40" aria-labelledby="features-title">
                 <div class="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 lg:px-8">
-                    <h2 id="features-title" class="text-2xl font-semibold sm:text-3xl">Tudo o que precisa para não se esquecer de nada</h2>
+                    <h2 id="features-title" v-reveal class="text-2xl font-semibold sm:text-3xl">Tudo o que precisa para não se esquecer de nada</h2>
                     <p class="mt-2 max-w-2xl text-muted-foreground">Simples no dia a dia, completo quando é preciso.</p>
 
-                    <ul class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <!-- Abaixo do primeiro ecrã, os blocos aparecem ao fazer scroll -->
+                    <ul v-reveal.stagger class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                         <li v-for="feature in features" :key="feature.title" class="rounded-xl border border-border bg-card p-5 shadow-sm">
                             <span class="mb-4 flex h-10 w-10 items-center justify-center rounded-lg bg-accent text-accent-foreground">
                                 <component :is="feature.icon" class="h-5 w-5" aria-hidden="true" />
@@ -153,6 +155,7 @@ const features = [
             <!-- Chamada final -->
             <section v-if="!signedIn" class="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 lg:px-8">
                 <div
+                    v-reveal
                     class="flex flex-col items-start justify-between gap-6 rounded-2xl bg-primary p-8 text-primary-foreground sm:flex-row sm:items-center sm:p-10"
                 >
                     <div>

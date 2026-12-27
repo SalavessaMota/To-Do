@@ -161,9 +161,23 @@ html {
     }
 }
 
+/* Um número que muda (contadores do resumo): dá um pequeno salto e assenta */
+@keyframes motion-bump {
+    from {
+        transform: scale(1.3);
+    }
+}
+
+@keyframes motion-fade {
+    from {
+        opacity: 0;
+    }
+}
+
 /* Transição entre páginas: é a do próprio browser (View Transitions), ligada em app.ts. Aqui só se encurta. */
 ::view-transition-old(root),
-::view-transition-new(root) {
+::view-transition-new(root),
+::view-transition-group(mobile-nav-indicator) {
     animation-duration: 180ms;
 }
 
@@ -188,6 +202,36 @@ html {
 
 .motion-delay-4 {
     animation-delay: 360ms;
+}
+
+.motion-bump-enter-active {
+    animation: motion-bump 240ms ease-out backwards;
+}
+
+/* O valor antigo sai logo, para não ficarem os dois lado a lado */
+.motion-bump-leave-active {
+    display: none;
+}
+
+.motion-fade {
+    animation: motion-fade 180ms ease-out backwards;
+}
+
+/* Só no telemóvel: os filtros da lista quando se abrem com "Mais filtros" */
+@media (max-width: 639px) {
+    .motion-rise-mobile {
+        animation: motion-rise 200ms ease-out backwards;
+    }
+}
+
+/* À espera de entrar no ecrã (classe posta em runtime por v-reveal, nunca no markup) */
+.motion-reveal-wait {
+    opacity: 0;
+}
+
+/* O indicador do destino ativo na barra inferior desliza de um ícone para o outro na transição entre páginas */
+.mobile-nav-indicator {
+    view-transition-name: mobile-nav-indicator;
 }
 
 /* Ícone que muda de estado (tarefa concluída / por concluir) */
@@ -246,7 +290,13 @@ html {
     .motion-rise,
     .motion-stagger > *,
     .motion-pop-enter-active,
+    .motion-fade,
+    .motion-rise-mobile,
     .task-list-enter-active {
         animation: none !important;
+    }
+
+    .motion-reveal-wait {
+        opacity: 1 !important;
     }
 }

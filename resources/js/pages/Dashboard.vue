@@ -175,7 +175,7 @@ const stats = computed(() => [
 
             <!-- Resumo em números -->
             <!-- No telemóvel os três cabem lado a lado, mais compactos e sem a frase de apoio -->
-            <ul class="motion-rise grid grid-cols-3 gap-2 sm:gap-3" aria-label="Resumo">
+            <ul class="motion-stagger grid grid-cols-3 gap-2 sm:gap-3" aria-label="Resumo">
                 <li
                     v-for="stat in stats"
                     :key="stat.label"
@@ -187,7 +187,12 @@ const stats = computed(() => [
                     <p class="min-w-0">
                         <span class="block text-sm text-muted-foreground">{{ stat.label }}</span>
                         <span class="flex items-baseline gap-2">
-                            <span class="text-2xl font-semibold tabular-nums text-foreground">{{ stat.value }}</span>
+                            <!-- Quando o número muda (não ao abrir a página), dá um pequeno salto -->
+                            <Transition name="motion-bump">
+                                <span :key="stat.value" class="inline-block text-2xl font-semibold tabular-nums text-foreground">{{
+                                    stat.value
+                                }}</span>
+                            </Transition>
                             <span class="hidden truncate text-xs text-muted-foreground sm:inline">{{ stat.hint }}</span>
                         </span>
                     </p>

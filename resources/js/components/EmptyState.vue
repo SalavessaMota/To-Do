@@ -14,7 +14,7 @@ defineProps<{
 </script>
 
 <template>
-    <div class="flex flex-col items-center justify-center text-center" :class="compact ? 'gap-2 px-4 py-6' : 'gap-3 px-6 py-12'">
+    <div class="motion-rise flex flex-col items-center justify-center text-center" :class="compact ? 'gap-2 px-4 py-6' : 'gap-3 px-6 py-12'">
         <div
             v-if="icon"
             class="flex items-center justify-center rounded-full bg-muted text-muted-foreground"

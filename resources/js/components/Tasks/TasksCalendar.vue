@@ -123,6 +123,10 @@ async function reschedule(info: EventDropArg | EventResizeDoneArg) {
 // Em ecrãs estreitos os cabeçalhos da semana ("seg., 21/12") sobrepunham-se: ficam só a inicial e o dia
 const isNarrow = window.matchMedia('(max-width: 639px)').matches;
 
+// Fica falso até o calendário aparecer pela primeira vez
+let calendarShown = false;
+const calendarCard = ref<HTMLElement | null>(null);
+
 /**
  * Opções de configuração do FullCalendar
  */
@@ -170,6 +174,23 @@ const calendarOptions: CalendarOptions = {
         }
     },
 
+    // Ao mudar de mês, de semana ou de vista, a grelha nova aparece com um fade curto (não ao abrir a página)
+    datesSet: () => {
+        const grid = calendarCard.value?.querySelector<HTMLElement>('.fc-view-harness');
+
+        if (!grid) return;
+
+        if (!calendarShown) {
+            calendarShown = true;
+            return;
+        }
+
+        grid.classList.remove('motion-fade');
+        // Ler a largura obriga o browser a recomeçar a animação
+        void grid.offsetWidth;
+        grid.classList.add('motion-fade');
+    },
+
     eventClick: (info) => openModal(info.event),
     eventDrop: reschedule,
     eventResize: reschedule,
@@ -178,7 +199,7 @@ const calendarOptions: CalendarOptions = {
 
 <template>
     <div class="flex flex-col">
-        <div class="rounded-xl border border-border bg-card p-3 shadow-sm sm:p-4">
+        <div ref="calendarCard" class="rounded-xl border border-border bg-card p-3 shadow-sm sm:p-4">
             <FullCalendar :options="calendarOptions">
                 <!-- O conteúdo do evento é um template Vue, por isso o título é sempre tratado como texto -->
                 <template #eventContent="arg">
