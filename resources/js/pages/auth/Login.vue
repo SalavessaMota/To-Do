@@ -53,9 +53,10 @@ const submit = () => {
                 </div>
 
                 <div class="grid gap-2">
-                    <div class="flex items-center justify-between">
-                        <Label for="password">Palavra-passe</Label>
-                        <TextLink v-if="canResetPassword" :href="route('password.request')" class="text-sm" :tabindex="5">
+                    <!-- Em ecrãs estreitos o link passa para a linha de baixo (à direita), em vez de partir a etiqueta em duas -->
+                    <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                        <Label for="password" class="whitespace-nowrap">Palavra-passe</Label>
+                        <TextLink v-if="canResetPassword" :href="route('password.request')" class="ml-auto text-sm" :tabindex="5">
                             Esqueceu-se da sua palavra-passe?
                         </TextLink>
                     </div>

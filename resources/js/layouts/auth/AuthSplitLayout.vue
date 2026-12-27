@@ -36,7 +36,8 @@ defineProps<{
                 {{ name }}
             </Link>
             <!-- A caixa da citação é sempre clara, por isso o texto fica sempre escuro -->
-            <div v-if="quote" class="relative z-20 mt-auto rounded-lg bg-gray-100/50 p-6 text-center text-black">
+            <!-- No modo escuro a caixa fica mais opaca: sobre o fundo escuro, a 50% dava cinzento sobre cinzento -->
+            <div v-if="quote" class="relative z-20 mt-auto rounded-lg bg-gray-100/50 p-6 text-center text-black dark:bg-gray-100/90">
                 <blockquote class="space-y-2">
                     <p class="text-xl">&ldquo;{{ quote.message }}&rdquo;</p>
                     <footer class="text-sm text-gray-700">{{ quote.author }}</footer>
