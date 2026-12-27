@@ -176,8 +176,7 @@ html {
 
 /* Transição entre páginas: é a do próprio browser (View Transitions), ligada em app.ts. Aqui só se encurta. */
 ::view-transition-old(root),
-::view-transition-new(root),
-::view-transition-group(mobile-nav-indicator) {
+::view-transition-new(root) {
     animation-duration: 180ms;
 }
 
@@ -227,11 +226,6 @@ html {
 /* À espera de entrar no ecrã (classe posta em runtime por v-reveal, nunca no markup) */
 .motion-reveal-wait {
     opacity: 0;
-}
-
-/* O indicador do destino ativo na barra inferior desliza de um ícone para o outro na transição entre páginas */
-.mobile-nav-indicator {
-    view-transition-name: mobile-nav-indicator;
 }
 
 /* Ícone que muda de estado (tarefa concluída / por concluir) */

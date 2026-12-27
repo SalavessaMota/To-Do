@@ -26,9 +26,6 @@ const items = [
     { title: 'Nova', label: 'Nova tarefa', href: '/tasks/create', icon: Plus, active: (current: string) => current === '/tasks/create' },
     { title: 'Calendário', href: '/tasks/calendar', icon: Calendar1, active: (current: string) => current === '/tasks/calendar' },
 ];
-
-// Posição do destino ativo; -1 nas páginas que não estão na barra (definições, por exemplo)
-const activeIndex = computed(() => items.findIndex((item) => item.active(path.value)));
 </script>
 
 <template>
@@ -37,36 +34,24 @@ const activeIndex = computed(() => items.findIndex((item) => item.active(path.va
         class="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur min-[769px]:hidden"
         aria-label="Navegação principal"
     >
-        <div class="relative mx-auto max-w-md">
-            <!-- Traço por cima do destino ativo: na mudança de página desliza de um ícone para o outro -->
-            <span
-                v-if="activeIndex >= 0"
-                class="mobile-nav-indicator pointer-events-none absolute left-0 top-0 h-0.5 w-1/4"
-                :style="{ transform: `translateX(${activeIndex * 100}%)` }"
-                aria-hidden="true"
-            >
-                <span class="mx-auto block h-full w-8 rounded-full bg-primary" />
-            </span>
-
-            <ul class="grid grid-cols-4">
-                <li v-for="item in items" :key="item.href">
-                    <Link
-                        :href="item.href"
-                        prefetch
-                        class="group flex h-14 flex-col items-center justify-center gap-0.5 text-[0.6875rem] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                        :class="item.active(path) ? 'text-primary' : 'text-muted-foreground hover:text-foreground'"
-                        :aria-label="item.label"
-                        :aria-current="item.active(path) ? 'page' : undefined"
-                    >
-                        <component
-                            :is="item.icon"
-                            class="h-5 w-5 transition-transform duration-150 motion-safe:group-active:scale-90"
-                            aria-hidden="true"
-                        />
-                        {{ item.title }}
-                    </Link>
-                </li>
-            </ul>
-        </div>
+        <ul class="mx-auto grid max-w-md grid-cols-4">
+            <li v-for="item in items" :key="item.href">
+                <Link
+                    :href="item.href"
+                    prefetch
+                    class="group flex h-14 flex-col items-center justify-center gap-0.5 text-[0.6875rem] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                    :class="item.active(path) ? 'text-primary' : 'text-muted-foreground hover:text-foreground'"
+                    :aria-label="item.label"
+                    :aria-current="item.active(path) ? 'page' : undefined"
+                >
+                    <component
+                        :is="item.icon"
+                        class="h-5 w-5 transition-transform duration-150 motion-safe:group-active:scale-90"
+                        aria-hidden="true"
+                    />
+                    {{ item.title }}
+                </Link>
+            </li>
+        </ul>
     </nav>
 </template>
