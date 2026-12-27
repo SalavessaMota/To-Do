@@ -47,7 +47,7 @@ const reminder = computed(() => reminderLabel(props.task.remind_minutes_before))
 
                 <p v-if="recurrence" class="mt-2 text-gray-500"><strong class="mr-2">Repete:</strong> {{ recurrence }}</p>
 
-                <p v-if="reminder" class="mt-2 text-gray-500"><strong class="mr-2">Lembrete por email:</strong> {{ reminder }}</p>
+                <p v-if="reminder" class="mt-2 text-gray-500"><strong class="mr-2">Lembrete:</strong> {{ reminder }}</p>
 
                 <p class="mt-2 text-gray-500">
                     <strong class="mr-2">Prioridade:</strong>

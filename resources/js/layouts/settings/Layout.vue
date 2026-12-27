@@ -19,6 +19,10 @@ const sidebarNavItems: NavItem[] = [
         href: '/settings/tags',
     },
     {
+        title: 'Notificações',
+        href: '/settings/notifications',
+    },
+    {
         title: 'Aparência',
         href: '/settings/appearance',
     },

@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use NotificationChannels\WebPush\HasPushSubscriptions;
 
 /**
  * O email tem de ser verificado antes de se poder usar as tarefas (ver o middleware "verified" nas rotas).
@@ -15,7 +16,7 @@ use Illuminate\Notifications\Notifiable;
 class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<\Database\Factories\UserFactory> */
-    use HasFactory, Notifiable;
+    use HasFactory, HasPushSubscriptions, Notifiable;
 
     public const DEFAULT_TIMEZONE = 'Europe/Lisbon';
 
@@ -64,6 +65,7 @@ class User extends Authenticatable implements MustVerifyEmail
         static::deleting(function (User $user): void {
             $user->tasks()->withTrashed()->lazyById()->each->forceDelete();
             $user->tags()->delete();
+            $user->pushSubscriptions()->delete();
         });
     }
 

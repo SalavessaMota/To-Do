@@ -1,8 +1,8 @@
 /*
  * Service worker da aplicação.
  *
- * Faz uma só coisa: quando uma navegação falha por não haver rede, mostra a página "/offline"
- * em vez do erro do browser. As navegações (abrir uma página, descarregar um anexo) passam
+ * Faz duas coisas. Quando uma navegação falha por não haver rede, mostra a página "/offline"
+ * em vez do erro do browser. E mostra as notificações push dos lembretes (no fim do ficheiro). As navegações (abrir uma página, descarregar um anexo) passam
  * por aqui mas vão sempre à rede; só a falha de rede é que usa a cache.
  *
  * Não guarda páginas nem dados da aplicação (são privados e mudam a cada pedido) e não toca
@@ -57,6 +57,56 @@ self.addEventListener('fetch', (event) => {
             const offlinePage = await cache.match(OFFLINE_URL);
 
             return offlinePage ?? Response.error();
+        }),
+    );
+});
+
+/*
+ * Notificações push (lembretes de tarefas).
+ *
+ * O servidor envia um JSON com o título, o texto, o ícone e, em "data.url", a página a abrir
+ * (ver App\Notifications\TaskReminderPush). Só chegam a quem ativou as notificações nas definições.
+ */
+self.addEventListener('push', (event) => {
+    let payload = {};
+
+    try {
+        payload = event.data ? event.data.json() : {};
+    } catch {
+        // Uma mensagem que não é JSON mostra-se como texto simples
+        payload = { body: event.data ? event.data.text() : '' };
+    }
+
+    const { title = 'To Do', ...options } = payload;
+
+    event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener('notificationclick', (event) => {
+    event.notification.close();
+
+    // Só se abrem endereços do próprio site
+    const target = new URL(event.notification.data?.url ?? '/dashboard', self.location.origin);
+
+    if (target.origin !== self.location.origin) {
+        return;
+    }
+
+    event.waitUntil(
+        self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
+            // Se a aplicação já está aberta, usa-se essa janela em vez de abrir outra
+            const open = windows.find((client) => new URL(client.url).origin === target.origin);
+
+            if (!open) {
+                return self.clients.openWindow(target.href);
+            }
+
+            // Primeiro o foco (só é permitido logo a seguir ao clique), depois a navegação. Uma janela que
+            // este service worker não controla não pode ser navegada: nesse caso abre-se outra.
+            return open
+                .focus()
+                .then((client) => (client ?? open).navigate(target.href))
+                .catch(() => self.clients.openWindow(target.href));
         }),
     );
 });

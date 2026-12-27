@@ -2,9 +2,10 @@
 import UserInfo from '@/components/UserInfo.vue';
 import { DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { useToast } from '@/components/ui/toast/use-toast';
+import { disablePushOnLogout } from '@/lib/push';
 import { clearTaskDrafts } from '@/lib/taskDraft';
 import type { User } from '@/types';
-import { Link } from '@inertiajs/vue3';
+import { Link, router } from '@inertiajs/vue3';
 import { LogOut, Settings } from 'lucide-vue-next';
 
 interface Props {
@@ -15,11 +16,23 @@ defineProps<Props>();
 
 const { dismiss } = useToast();
 
-// Ao terminar sessão apagam-se os rascunhos de tarefas guardados neste separador e fecham-se os avisos
-// abertos (um "Anular" de uma tarefa eliminada não pode ficar à vista na página de entrada)
-function onLogout() {
+let leaving = false;
+
+// Ao terminar sessão apagam-se os rascunhos de tarefas guardados neste separador, fecham-se os avisos
+// abertos (um "Anular" de uma tarefa eliminada não pode ficar à vista na página de entrada) e este
+// browser deixa de receber as notificações da conta. Só depois segue o pedido de saída: a subscrição
+// tem de ser apagada enquanto a sessão ainda existe.
+async function logout() {
+    if (leaving) return;
+
+    leaving = true;
+
     clearTaskDrafts();
     dismiss();
+
+    await disablePushOnLogout();
+
+    router.post(route('logout'), {}, { onFinish: () => (leaving = false) });
 }
 </script>
 
@@ -40,9 +53,9 @@ function onLogout() {
     </DropdownMenuGroup>
     <DropdownMenuSeparator />
     <DropdownMenuItem :as-child="true">
-        <Link class="block w-full" method="post" :href="route('logout')" as="button" @click="onLogout">
+        <button type="button" class="block w-full" @click="logout">
             <LogOut class="mr-2 h-4 w-4" />
             Sair
-        </Link>
+        </button>
     </DropdownMenuItem>
 </template>

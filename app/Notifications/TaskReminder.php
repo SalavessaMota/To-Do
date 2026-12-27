@@ -30,7 +30,7 @@ class TaskReminder extends Notification
             ->greeting('Olá, '.self::plain($notifiable->name).'!')
             ->line('Este é o lembrete da sua tarefa:')
             ->line('**'.self::plain($this->task->title).'**')
-            ->line($this->when());
+            ->line(self::when($this->task));
 
         if ($this->task->notes) {
             // Uma linha de cada vez: num só bloco, as mudanças de linha das notas desapareciam
@@ -55,14 +55,14 @@ class TaskReminder extends Notification
     /**
      * Data e hora da tarefa por extenso, por exemplo "Sábado, 20 de junho de 2026, às 09:30".
      */
-    private function when(): string
+    public static function when(Task $task): string
     {
-        $date = CarbonImmutable::parse(substr((string) $this->task->due_date, 0, 10))
+        $date = CarbonImmutable::parse(substr((string) $task->due_date, 0, 10))
             ->locale('pt')
             ->isoFormat('dddd, D [de] MMMM [de] YYYY');
 
         $date = mb_strtoupper(mb_substr($date, 0, 1)).mb_substr($date, 1);
 
-        return $this->task->start_time ? $date.', às '.substr($this->task->start_time, 0, 5) : $date;
+        return $task->start_time ? $date.', às '.substr($task->start_time, 0, 5) : $date;
     }
 }

@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\Task;
 use App\Notifications\TaskReminder;
+use App\Notifications\TaskReminderPush;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\RateLimiter;
@@ -24,10 +25,18 @@ class SendTaskReminders extends Command
 
     protected $description = 'Envia por email os lembretes das tarefas cuja hora já chegou';
 
+    /**
+     * Tarefas cujo email saiu nesta execução e que ainda vão receber a notificação push.
+     *
+     * @var array<int, Task>
+     */
+    private array $pending = [];
+
     public function handle(): int
     {
         $now = CarbonImmutable::now('UTC');
         $sent = 0;
+        $this->pending = [];
 
         // A hora do lembrete depende do fuso horário de cada utilizador, por isso é calculada em PHP.
         // A consulta só afasta o que não pode estar na hora: tarefas de daqui a mais de três dias
@@ -52,9 +61,33 @@ class SendTaskReminders extends Command
                 }
             });
 
+        // As notificações push só saem depois de todos os emails: um serviço de push lento não os atrasa
+        foreach ($this->pending as $task) {
+            $this->push($task);
+        }
+
         $this->info("Lembretes enviados: {$sent}");
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Notificação push para os browsers onde o utilizador as ativou. É um extra do email:
+     * se falhar, regista-se o erro e o lembrete conta como enviado (o email já saiu).
+     */
+    private function push(Task $task): void
+    {
+        if (! config('webpush.vapid.public_key') || ! config('webpush.vapid.private_key')) {
+            return;
+        }
+
+        try {
+            if ($task->user->pushSubscriptions()->exists()) {
+                $task->user->notifyNow(new TaskReminderPush($task));
+            }
+        } catch (Throwable $exception) {
+            report($exception);
+        }
     }
 
     /**
@@ -95,6 +128,8 @@ class SendTaskReminders extends Command
 
             throw $exception;
         }
+
+        $this->pending[] = $task;
 
         return true;
     }

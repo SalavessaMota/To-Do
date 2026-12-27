@@ -58,6 +58,10 @@ class NewPasswordController extends Controller
                     DB::table(config('session.table', 'sessions'))->where('user_id', $user->getAuthIdentifier())->delete();
                 }
 
+                // Pela mesma razão, os browsers com notificações deixam de as receber: os lembretes mostram
+                // os títulos das tarefas, e um deles pode ser de quem entrou na conta
+                $user->pushSubscriptions()->delete();
+
                 event(new PasswordReset($user));
             }
         );

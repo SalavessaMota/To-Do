@@ -38,6 +38,10 @@ class PasswordController extends Controller
             'password' => Hash::make($validated['password']),
         ]);
 
+        // Quem muda a palavra-passe pode estar a afastar alguém da conta: as notificações voltam a ter
+        // de ser ativadas em cada dispositivo
+        $request->user()->pushSubscriptions()->delete();
+
         return back();
     }
 }

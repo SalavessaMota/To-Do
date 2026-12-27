@@ -559,7 +559,7 @@ function submit() {
 
         <!-- Lembrete -->
         <div class="grid gap-2">
-            <Label for="reminder">Lembrete por email</Label>
+            <Label for="reminder">Lembrete</Label>
             <Select v-model="form.reminder">
                 <SelectTrigger id="reminder" class="w-full sm:w-[180px]">
                     <SelectValue placeholder="Sem lembrete" />
@@ -573,6 +573,8 @@ function submit() {
             </Select>
             <p v-if="form.reminder !== 'none'" class="text-sm text-muted-foreground">
                 {{ form.start_time ? 'Conta a partir da hora de início.' : 'Sem hora de início, a tarefa conta como às 09:00.' }}
+                <!-- Sem link: sair daqui a meio de uma tarefa abria o aviso de alterações por guardar -->
+                Chega por email e, se as tiver ativado em Definições, por notificação.
             </p>
             <InputError :message="(form.errors as Record<string, string>).remind_minutes_before" />
         </div>
