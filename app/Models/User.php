@@ -23,6 +23,24 @@ class User extends Authenticatable implements MustVerifyEmail
     public const DEFAULT_TIMEZONE = 'Europe/Lisbon';
 
     /**
+     * Nomes antigos de fusos horários que os browsers ainda devolvem, e o nome atual de cada um.
+     * Nem todos os servidores conhecem os antigos (em Linux dependem de um pacote à parte), por isso
+     * guarda-se sempre o atual.
+     */
+    public const TIMEZONE_ALIASES = [
+        'America/Buenos_Aires' => 'America/Argentina/Buenos_Aires',
+        'America/Godthab' => 'America/Nuuk',
+        'Asia/Calcutta' => 'Asia/Kolkata',
+        'Asia/Katmandu' => 'Asia/Kathmandu',
+        'Asia/Rangoon' => 'Asia/Yangon',
+        'Asia/Saigon' => 'Asia/Ho_Chi_Minh',
+        'Atlantic/Faeroe' => 'Atlantic/Faroe',
+        'Europe/Kiev' => 'Europe/Kyiv',
+        'Pacific/Ponape' => 'Pacific/Pohnpei',
+        'Pacific/Truk' => 'Pacific/Chuuk',
+    ];
+
+    /**
      * Atributos que podem ser preenchidos em massa.
      *
      * @var list<string>
@@ -72,11 +90,20 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
-     * Devolve o fuso horário indicado se o PHP o conhecer; caso contrário, o fuso por omissão.
-     * Aceita os nomes antigos (ex.: Asia/Calcutta) que alguns browsers ainda devolvem.
+     * O nome atual de um fuso horário: troca os nomes antigos (ex.: Asia/Calcutta) pelo atual.
+     */
+    public static function currentTimezoneName(?string $timezone): ?string
+    {
+        return self::TIMEZONE_ALIASES[$timezone ?? ''] ?? $timezone;
+    }
+
+    /**
+     * Devolve o fuso horário indicado, pelo nome atual, se o PHP o conhecer; caso contrário, o fuso por omissão.
      */
     public static function resolveTimezone(?string $timezone): string
     {
+        $timezone = self::currentTimezoneName($timezone);
+
         return $timezone !== null && in_array($timezone, timezone_identifiers_list(\DateTimeZone::ALL_WITH_BC), true)
             ? $timezone
             : self::DEFAULT_TIMEZONE;

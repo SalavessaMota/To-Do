@@ -51,10 +51,10 @@ it('nunca falha o registo por causa do fuso horário', function (?string $sent, 
 })->with([
     'sem fuso' => [null, 'Europe/Lisbon'],
     'fuso inventado' => ['Marte/Olympus', 'Europe/Lisbon'],
-    'nome antigo que os browsers ainda devolvem' => ['Asia/Calcutta', 'Asia/Calcutta'],
+    'nome antigo que os browsers ainda devolvem fica com o nome atual' => ['Asia/Calcutta', 'Asia/Kolkata'],
 ]);
 
-it('aceita no perfil os nomes antigos de fuso horário', function () {
+it('aceita no perfil os nomes antigos de fuso horário e guarda o nome atual', function () {
     $user = User::factory()->create();
 
     $this->actingAs($user)->patch(route('profile.update'), [
@@ -63,6 +63,11 @@ it('aceita no perfil os nomes antigos de fuso horário', function () {
         'timezone' => 'Europe/Kiev',
     ])->assertSessionHasNoErrors();
 
-    expect($user->fresh()->timezone)->toBe('Europe/Kiev');
+    expect($user->fresh()->timezone)->toBe('Europe/Kyiv');
     expect($user->fresh()->today())->toMatch('/^\d{4}-\d{2}-\d{2}$/');
+});
+
+it('todos os nomes atuais da tabela de nomes antigos existem neste servidor', function () {
+    // Sem depender dos nomes antigos, que em alguns servidores Linux não estão instalados
+    expect(array_diff(User::TIMEZONE_ALIASES, timezone_identifiers_list()))->toBe([]);
 });
