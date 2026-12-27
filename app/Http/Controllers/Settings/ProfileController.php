@@ -9,11 +9,20 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Validation\ValidationException;
+use Throwable;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class ProfileController extends Controller
 {
+    /** Mudanças de email permitidas por utilizador em cada janela de tempo. */
+    public const EMAIL_CHANGES_ALLOWED = 3;
+
+    /** Duração da janela, em segundos (uma hora). */
+    public const EMAIL_CHANGE_WINDOW = 3600;
+
     /**
      * Show the user's profile settings page.
      */
@@ -30,15 +39,45 @@ class ProfileController extends Controller
      */
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
-        $request->user()->fill($request->validated());
+        $user = $request->user();
 
-        if ($request->user()->isDirty('email')) {
-            $request->user()->email_verified_at = null;
+        $user->fill($request->validated());
+
+        $emailChanged = $user->isDirty('email');
+
+        if ($emailChanged) {
+            // Cada mudança envia um email para o novo endereço. Sem um limite, uma conta podia ser
+            // usada para encher a caixa de correio de outra pessoa com emails de verificação.
+            $limiterKey = 'email-change:'.$user->id;
+
+            if (RateLimiter::hit($limiterKey, self::EMAIL_CHANGE_WINDOW) > self::EMAIL_CHANGES_ALLOWED) {
+                $minutes = (int) ceil(RateLimiter::availableIn($limiterKey) / 60);
+
+                throw ValidationException::withMessages([
+                    'email' => "Alterou o email demasiadas vezes. Tente novamente dentro de {$minutes} minutos.",
+                ]);
+            }
+
+            $user->email_verified_at = null;
         }
 
-        $request->user()->save();
+        $user->save();
 
-        return to_route('profile.edit');
+        if (! $emailChanged) {
+            return to_route('profile.edit');
+        }
+
+        // O novo endereço tem de ser verificado: envia-se já o email, em vez de esperar que o peçam.
+        // Se o envio falhar, o email já ficou guardado: regista-se o erro, e o reenvio continua disponível.
+        try {
+            $user->sendEmailVerificationNotification();
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return to_route('profile.edit');
+        }
+
+        return to_route('profile.edit')->with('status', 'verification-link-sent');
     }
 
     /**

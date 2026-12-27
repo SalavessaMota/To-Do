@@ -17,7 +17,8 @@ defineProps<{
 </script>
 
 <template>
-    <div class="relative grid h-dvh flex-col items-center justify-center px-8 sm:px-0 lg:max-w-none lg:grid-cols-2 lg:px-0 text-black">
+    <!-- No modo escuro o texto passa a claro: preto sobre o fundo escuro não se lia -->
+    <div class="relative grid h-dvh flex-col items-center justify-center px-8 sm:px-0 lg:max-w-none lg:grid-cols-2 lg:px-0 text-black dark:text-white">
         <div class="relative hidden h-full flex-col bg-muted p-10 dark:border-r lg:flex">
             <div class="absolute inset-0">
                 <!-- A imagem não faz parte do repositório; se faltar, fica só o fundo do painel -->
@@ -34,7 +35,8 @@ defineProps<{
                 <AppLogoIcon class="mr-2 size-8 fill-current" />
                 {{ name }}
             </Link>
-            <div v-if="quote" class="relative z-20 mt-auto rounded-lg bg-gray-100/50 p-6 text-center">
+            <!-- A caixa da citação é sempre clara, por isso o texto fica sempre escuro -->
+            <div v-if="quote" class="relative z-20 mt-auto rounded-lg bg-gray-100/50 p-6 text-center text-black">
                 <blockquote class="space-y-2">
                     <p class="text-xl">&ldquo;{{ quote.message }}&rdquo;</p>
                     <footer class="text-sm text-gray-700">{{ quote.author }}</footer>

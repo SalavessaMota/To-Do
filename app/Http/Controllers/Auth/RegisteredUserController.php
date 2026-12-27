@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules;
 use Inertia\Inertia;
 use Inertia\Response;
+use Throwable;
 
 class RegisteredUserController extends Controller
 {
@@ -44,7 +45,13 @@ class RegisteredUserController extends Controller
             'password' => Hash::make($request->password),
         ]);
 
-        event(new Registered($user));
+        // O evento envia o email de verificação. Se o envio falhar, a conta já existe: regista-se o erro
+        // e segue-se em frente, porque o email pode ser pedido outra vez na página de verificação.
+        try {
+            event(new Registered($user));
+        } catch (Throwable $exception) {
+            report($exception);
+        }
 
         Auth::login($user);
 

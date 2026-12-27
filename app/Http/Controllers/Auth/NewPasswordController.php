@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
@@ -51,6 +52,12 @@ class NewPasswordController extends Controller
                     'remember_token' => Str::random(60),
                 ])->save();
 
+                // Quem repõe a palavra-passe pode estar a recuperar a conta de outra pessoa que lá entrou:
+                // as sessões abertas deixam de valer (com sessões em base de dados, que é o caso por omissão).
+                if (config('session.driver') === 'database') {
+                    DB::table(config('session.table', 'sessions'))->where('user_id', $user->getAuthIdentifier())->delete();
+                }
+
                 event(new PasswordReset($user));
             }
         );
@@ -60,6 +67,12 @@ class NewPasswordController extends Controller
         // redirect them back to where they came from with their error message.
         if ($status == Password::PasswordReset) {
             return to_route('login')->with('status', __($status));
+        }
+
+        // Um email desconhecido e um token errado recebem a mesma mensagem, para este formulário
+        // não servir para descobrir que endereços têm conta.
+        if ($status === Password::InvalidUser) {
+            $status = Password::InvalidToken;
         }
 
         throw ValidationException::withMessages([

@@ -11,6 +11,7 @@ import AppLayout from '@/layouts/AppLayout.vue';
 import SettingsLayout from '@/layouts/settings/Layout.vue';
 import { type BreadcrumbItem, type SharedData, type User } from '@/types';
 import { ChevronDown } from 'lucide-vue-next';
+import { computed } from 'vue';
 
 interface Props {
     mustVerifyEmail: boolean;
@@ -27,17 +28,24 @@ const breadcrumbs: BreadcrumbItem[] = [
 ];
 
 const page = usePage<SharedData>();
-const user = page.props.auth.user as User;
+
+// Calculado: depois de mudar o email a página não é recriada, e o aviso de "email não verificado"
+// tem de aparecer logo, com os dados que o servidor acabou de devolver.
+const user = computed(() => page.props.auth.user as User);
 
 const form = useForm({
-    name: user.name,
-    email: user.email,
-    timezone: user.timezone,
+    name: user.value.name,
+    email: user.value.email,
+    timezone: user.value.timezone,
 });
+
+// O pedido de reenvio do email de verificação é um link, não este formulário: quando atinge o limite
+// de tentativas, o erro chega pelas props da página e não por form.errors.
+const emailError = computed(() => form.errors.email ?? (page.props.errors as Record<string, string>).email);
 
 // Lista de fusos do browser; o fuso guardado entra sempre, mesmo que o browser não o conheça
 const supportedTimezones: string[] = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : [];
-const timezones = supportedTimezones.includes(user.timezone) ? supportedTimezones : [user.timezone, ...supportedTimezones];
+const timezones = supportedTimezones.includes(user.value.timezone) ? supportedTimezones : [user.value.timezone, ...supportedTimezones];
 
 const submit = () => {
     form.patch(route('profile.update'), {
@@ -72,7 +80,7 @@ const submit = () => {
                             autocomplete="username"
                             placeholder="Endereço de email"
                         />
-                        <InputError class="mt-2" :message="form.errors.email" />
+                        <InputError class="mt-2" :message="emailError" />
                     </div>
 
                     <div class="grid gap-2">

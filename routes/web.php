@@ -14,7 +14,9 @@ Route::get('/dashboard', [HomeController::class, 'index'])
     ->middleware(['auth', 'verified'])
     ->name('dashboard');
 
-Route::middleware(['auth'])->group(function () {
+// As tarefas e as sugestões exigem o email verificado; as definições da conta (settings.php) não,
+// para quem ainda não verificou poder corrigir o email ou apagar a conta.
+Route::middleware(['auth', 'verified'])->group(function () {
     // Rotas com segmentos fixos antes do resource, para não serem lidas como {task}
     Route::get('/tasks/calendar', [TaskController::class, 'calendar'])->name('tasks.calendar');
     Route::get('/tasks/calendar/events', [TaskController::class, 'events'])->name('tasks.calendar.events');

@@ -1,5 +1,6 @@
 {
-    "(and :count more error)": "(e mais :count erros)",
+    "(and :count more error)": "(e mais :count erro)",
+    "A reset link will be sent if the account exists.": "Se existir uma conta com esse endereço, vai receber um email com o link para repor a palavra-passe.",
     "(and :count more errors)": "(e mais :count erros)",
     ":inviterName has invited you to join the :teamName team.": ":inviterName convidou-o a juntar-se à equipa :teamName.",
     "A Timeout Occurred": "Ocorreu um tempo limite",
