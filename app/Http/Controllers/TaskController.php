@@ -10,11 +10,14 @@ use App\Http\Requests\Tasks\UpdateTaskRequest;
 use App\Models\Subtask;
 use App\Models\Task;
 use App\Models\TaskFile;
+use App\Models\User;
+use App\Support\IcsCalendar;
 use App\Support\TaskSearch;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
@@ -23,6 +26,11 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class TaskController extends Controller
 {
+    /**
+     * Máximo de tarefas num ficheiro exportado.
+     */
+    private const EXPORT_LIMIT = 5000;
+
     /**
      * Lista as tarefas com base nos filtros fornecidos (estado, prioridade, data).
      */
@@ -85,6 +93,36 @@ class TaskController extends Controller
                 ->orderBy('due_date')
                 ->orderBy('start_time')
                 ->get(),
+        ]);
+    }
+
+    /**
+     * Exporta as tarefas com data para um ficheiro de calendário (.ics).
+     */
+    public function exportIcs(Request $request): HttpResponse
+    {
+        $user = $request->user();
+
+        // Das mais recentes para as mais antigas: se o limite cortar alguma coisa, corta o passado distante
+        $tasks = $user->tasks()
+            ->whereNotNull('due_date')
+            ->with('tags')
+            ->orderByDesc('due_date')
+            ->orderByDesc('start_time')
+            ->limit(self::EXPORT_LIMIT)
+            ->get();
+
+        // O domínio dos identificadores vem da configuração, não do pedido: exportar por dois endereços
+        // do mesmo site (com e sem "www") não duplica os eventos ao importar de novo
+        $host = parse_url((string) config('app.url'), PHP_URL_HOST) ?: 'localhost';
+
+        $ics = IcsCalendar::render($tasks, $user->timezone ?: User::DEFAULT_TIMEZONE, $host, config('app.name'));
+
+        return response($ics, 200, [
+            'Content-Type' => 'text/calendar; charset=utf-8',
+            'Content-Disposition' => 'attachment; filename="tarefas.ics"',
+            // Tem dados pessoais: não fica guardado em caches partilhadas
+            'Cache-Control' => 'private, no-store',
         ]);
     }
 

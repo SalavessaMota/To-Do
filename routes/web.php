@@ -19,6 +19,7 @@ Route::get('/dashboard', [HomeController::class, 'index'])
 Route::middleware(['auth', 'verified'])->group(function () {
     // Rotas com segmentos fixos antes do resource, para não serem lidas como {task}
     Route::get('/tasks/calendar', [TaskController::class, 'calendar'])->name('tasks.calendar');
+    Route::get('/tasks/export.ics', [TaskController::class, 'exportIcs'])->name('tasks.export.ics');
     Route::get('/tasks/calendar/events', [TaskController::class, 'events'])->name('tasks.calendar.events');
     Route::get('/tasks/files/{file}', [TaskController::class, 'downloadFile'])->name('tasks.files.download');
     Route::delete('/tasks/files/{file}', [TaskController::class, 'deleteFile'])->name('tasks.deleteFile');
