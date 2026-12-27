@@ -14,6 +14,12 @@ export interface TaskRowState {
     toggling: Set<number>;
     /** Tarefas a ser eliminadas: saem logo da lista (ver TaskListPanel). */
     deleting: Set<number>;
+    /** Valor de "concluída" escolhido no clique, por subtarefa. */
+    subtasks: Map<number, boolean>;
+    /** Subtarefas cujo pedido ainda corre: um novo clique na caixa é ignorado (ver TaskItem). */
+    togglingSubtasks: Set<number>;
+    /** Conclui ou reabre uma subtarefa (ver TaskItem). */
+    toggleSubtask: (taskId: number, subtaskId: number, completed: boolean) => void;
 }
 
 export const TASK_ROW_STATE: InjectionKey<TaskRowState> = Symbol('taskRowState');
@@ -124,6 +130,9 @@ export function useTaskActions() {
         completed: reactive(new Map<number, boolean>()),
         toggling: new Set<number>(),
         deleting: reactive(new Set<number>()),
+        subtasks: reactive(new Map<number, boolean>()),
+        togglingSubtasks: new Set<number>(),
+        toggleSubtask,
     };
 
     provide(TASK_ROW_STATE, state);
@@ -326,6 +335,39 @@ export function useTaskActions() {
 
         // Os dados novos já não trazem a tarefa (ou trazem-na de volta, se entretanto foi recuperada)
         release(await refresh(), () => state.deleting.delete(id));
+    }
+
+    const togglingSubtasks = state.togglingSubtasks;
+
+    /**
+     * A caixa já mudou no clique; aqui confirma-se no servidor e pedem-se os dados novos.
+     */
+    async function toggleSubtask(taskId: number, subtaskId: number, completed: boolean) {
+        if (togglingSubtasks.has(subtaskId)) return;
+
+        togglingSubtasks.add(subtaskId);
+        state.subtasks.set(subtaskId, completed);
+
+        const clear = () => {
+            if (!togglingSubtasks.has(subtaskId)) {
+                state.subtasks.delete(subtaskId);
+            }
+        };
+
+        try {
+            await axios.patch(route('tasks.subtasks.toggle', [taskId, subtaskId]), {}, JSON_REQUEST);
+        } catch (error) {
+            togglingSubtasks.delete(subtaskId);
+            clear();
+            failed(error, 'Não foi possível atualizar a subtarefa.');
+
+            return;
+        }
+
+        const loaded = await refresh();
+
+        togglingSubtasks.delete(subtaskId);
+        release(loaded, clear);
     }
 
     return { toggleTask, deleteTask };

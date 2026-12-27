@@ -10,6 +10,13 @@ export interface Tag {
     tasks_count?: number;
 }
 
+export interface Subtask {
+    id: number;
+    title: string;
+    completed: boolean;
+    position: number;
+}
+
 export interface TaskFile {
     id: number;
     filename: string;
@@ -30,6 +37,7 @@ export interface Task {
     files_count?: number;
     files?: TaskFile[];
     tags?: Tag[];
+    subtasks?: Subtask[];
 }
 
 export interface TaskFilters {

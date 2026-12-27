@@ -16,7 +16,7 @@ import { useToast } from '@/components/ui/toast/use-toast';
 import { formatDate, formatTime } from '@/lib/dates';
 import { PRIORITIES, PRIORITY_ORDER } from '@/lib/priority';
 import type { SharedData } from '@/types';
-import type { Tag, Task, TaskPriority } from '@/types/task';
+import type { Subtask, Tag, Task, TaskPriority } from '@/types/task';
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import LeaveConfirmDialog from '@/components/LeaveConfirmDialog.vue';
 import { useLeaveGuard } from '@/composables/useLeaveGuard';
@@ -25,7 +25,7 @@ import { clearTaskDrafts, draftKey, readDraft, removeDraft, writeDraft } from '@
 import { type DateValue, parseDate } from '@internationalized/date';
 import { useDebounceFn, useTextareaAutosize } from '@vueuse/core';
 import { tagStyle } from '@/lib/tags';
-import { CalendarIcon, Check, LoaderCircle, X } from 'lucide-vue-next';
+import { CalendarIcon, Check, LoaderCircle, Plus, X } from 'lucide-vue-next';
 import { computed, h, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 const props = defineProps<{
@@ -41,6 +41,24 @@ const isEditing = computed(() => props.task !== undefined);
 // Tipos aceites pelo servidor (ver TaskRequest::ATTACHMENT_EXTENSIONS)
 const ACCEPTED_FILES = '.jpg,.jpeg,.png,.gif,.webp,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip';
 
+/**
+ * Subtarefa no formulário: "id" é o da base de dados (null nas novas) e "key" só serve para a lista no ecrã.
+ */
+interface SubtaskField {
+    key: number;
+    id: number | null;
+    title: string;
+    completed: boolean;
+}
+
+const MAX_SUBTASKS = 30;
+
+let nextSubtaskKey = 0;
+
+function subtaskField(subtask: Pick<Subtask, 'title' | 'completed'> & { id: number | null }): SubtaskField {
+    return { key: nextSubtaskKey++, id: subtask.id, title: subtask.title, completed: subtask.completed };
+}
+
 const form = useForm({
     title: props.task?.title ?? '',
     notes: props.task?.notes ?? '',
@@ -51,6 +69,7 @@ const form = useForm({
     completed: props.task?.completed ?? false,
     // Pela ordem em que as etiquetas aparecem no formulário (a mesma que toggleTag mantém)
     tags: (props.tags ?? []).map((tag) => tag.id).filter((id) => (props.task?.tags ?? []).some((tag) => tag.id === id)),
+    subtasks: (props.task?.subtasks ?? []).map(subtaskField),
     attachments: [] as File[],
 });
 
@@ -63,6 +82,43 @@ const availableTags = computed(() => props.tags ?? []);
 const tagErrors = computed(
     () =>
         Object.entries(form.errors as Record<string, string>).find(([key]) => key === 'tags' || key.startsWith('tags.'))?.[1],
+);
+
+/**
+ * Subtarefas: uma linha por passo, com caixa de concluída, texto e botão de remover
+ */
+function focusSubtask(index: number) {
+    nextTick(() => document.getElementById(`subtask-${form.subtasks[index]?.key}`)?.focus());
+}
+
+function addSubtask(after = form.subtasks.length - 1) {
+    if (form.subtasks.length >= MAX_SUBTASKS) return;
+
+    form.subtasks.splice(after + 1, 0, subtaskField({ id: null, title: '', completed: false }));
+    focusSubtask(after + 1);
+}
+
+function removeSubtask(index: number) {
+    form.subtasks.splice(index, 1);
+
+    // O foco não se perde: vai para a linha seguinte, a anterior ou o botão de adicionar
+    if (form.subtasks.length > 0) {
+        focusSubtask(Math.min(index, form.subtasks.length - 1));
+    } else {
+        nextTick(() => document.getElementById('add-subtask')?.focus());
+    }
+}
+
+// Linhas deixadas em branco não são enviadas
+function subtasksPayload() {
+    return form.subtasks
+        .filter((subtask) => subtask.title.trim() !== '')
+        .map(({ id, title, completed }) => ({ id, title: title.trim(), completed }));
+}
+
+// Os erros chegam como "subtasks" ou "subtasks.0.title", ...: mostra-se o primeiro
+const subtaskErrors = computed(
+    () => Object.entries(form.errors as Record<string, string>).find(([key]) => key === 'subtasks' || key.startsWith('subtasks.'))?.[1],
 );
 
 // A lista segue sempre a ordem das etiquetas disponíveis: desligar e voltar a ligar uma etiqueta
@@ -109,6 +165,20 @@ if (savedDraft && savedDraft.basis === draftBasis()) {
     form.completed = savedDraft.completed;
     // Rascunhos antigos não têm etiquetas; as que entretanto foram apagadas ficam de fora
     form.tags = (savedDraft.tags ?? []).filter((id) => (props.tags ?? []).some((tag) => tag.id === id));
+    // As linhas que já existiam ficam com a mesma "key": assim, desfazer as alterações deixa o formulário igual ao inicial
+    const initialKeys = new Map(form.subtasks.map((subtask) => [subtask.id, subtask.key]));
+
+    form.subtasks = (savedDraft.subtasks ?? []).map((subtask) => {
+        const field = subtaskField(subtask);
+        const key = subtask.id === null ? undefined : initialKeys.get(subtask.id);
+
+        if (key !== undefined) {
+            field.key = key;
+            initialKeys.delete(subtask.id);
+        }
+
+        return field;
+    });
     draftRestored = true;
 } else if (savedDraft) {
     // Escrito sobre uma versão anterior da tarefa: já não serve
@@ -132,12 +202,17 @@ const saveDraft = useDebounceFn(() => {
         priority: form.priority,
         completed: form.completed,
         tags: form.tags,
+        subtasks: form.subtasks.map(({ id, title, completed }) => ({ id, title, completed })),
         basis: draftBasis(),
     });
 }, 400);
 
 // Observa o estado e não os eventos dos campos: a data e os selects mudam sem evento "input"
-watch(() => [form.title, form.notes, form.due_date, form.start_time, form.end_time, form.priority, form.completed, form.tags], saveDraft);
+watch(
+    () => [form.title, form.notes, form.due_date, form.start_time, form.end_time, form.priority, form.completed, form.tags, form.subtasks],
+    saveDraft,
+    { deep: true },
+);
 
 function discardDraft() {
     draftLocked = true;
@@ -278,7 +353,7 @@ function deleteFile(fileId: number) {
  */
 function submit() {
     if (props.task) {
-        form.transform((data) => ({ ...data, _method: 'put' })).post(route('tasks.update', props.task.id), {
+        form.transform((data) => ({ ...data, subtasks: subtasksPayload(), _method: 'put' })).post(route('tasks.update', props.task.id), {
             forceFormData: true,
             preserveScroll: true,
             onSuccess: () => {
@@ -286,6 +361,8 @@ function submit() {
                 restoredNotice?.dismiss();
                 discardDraft();
                 clearNewAttachments();
+                // As subtarefas novas já têm id: o formulário passa a usar as que o servidor devolveu
+                form.subtasks = (props.task?.subtasks ?? []).map(subtaskField);
                 form.defaults();
                 resumeDrafts();
             },
@@ -302,6 +379,7 @@ function submit() {
         end_time: data.end_time,
         priority: data.priority,
         tags: data.tags,
+        subtasks: subtasksPayload(),
         attachments: data.attachments,
     })).post(route('tasks.store'), {
         forceFormData: true,
@@ -421,6 +499,51 @@ function submit() {
                 </SelectContent>
             </Select>
             <InputError :message="form.errors.priority" />
+        </div>
+
+        <!-- Subtarefas -->
+        <div class="grid gap-2">
+            <!-- Durante o envio a lista fica bloqueada: no fim é substituída pela que o servidor devolve -->
+            <p id="subtasks_label" class="text-sm font-medium leading-none">Subtarefas</p>
+            <ul v-if="form.subtasks.length > 0" class="grid gap-2" aria-labelledby="subtasks_label">
+                <li v-for="(subtask, index) in form.subtasks" :key="subtask.key" class="flex items-center gap-2">
+                    <input
+                        v-model="subtask.completed"
+                        type="checkbox"
+                        :disabled="form.processing"
+                        class="h-4 w-4 shrink-0 rounded border-gray-400 accent-green-600 focus-visible:outline-none dark:[color-scheme:dark] focus-visible:ring-2 focus-visible:ring-ring"
+                        :aria-label="`Subtarefa ${index + 1} concluída`"
+                    />
+                    <!-- Enter acrescenta uma linha a seguir, em vez de enviar o formulário -->
+                    <Input
+                        :id="`subtask-${subtask.key}`"
+                        v-model="subtask.title"
+                        type="text"
+                        maxlength="255"
+                        placeholder="O que há a fazer"
+                        :disabled="form.processing"
+                        :aria-label="`Subtarefa ${index + 1}`"
+                        @keydown.enter.prevent="!$event.isComposing && addSubtask(index)"
+                    />
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        :disabled="form.processing"
+                        :aria-label="`Remover a subtarefa ${index + 1}`"
+                        @click="removeSubtask(index)"
+                    >
+                        <X class="h-4 w-4" aria-hidden="true" />
+                    </Button>
+                </li>
+            </ul>
+            <div>
+                <Button id="add-subtask" type="button" variant="outline" size="sm" :disabled="form.processing || form.subtasks.length >= MAX_SUBTASKS" @click="addSubtask()">
+                    <Plus class="h-4 w-4" aria-hidden="true" />
+                    Adicionar subtarefa
+                </Button>
+            </div>
+            <InputError :message="subtaskErrors" />
         </div>
 
         <!-- Etiquetas -->

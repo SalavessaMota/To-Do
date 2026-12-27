@@ -7,12 +7,14 @@ use App\Http\Requests\Tasks\RescheduleTaskRequest;
 use App\Http\Requests\Tasks\StoreTaskRequest;
 use App\Http\Requests\Tasks\TaskFilterRequest;
 use App\Http\Requests\Tasks\UpdateTaskRequest;
+use App\Models\Subtask;
 use App\Models\Task;
 use App\Models\TaskFile;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -34,7 +36,7 @@ class TaskController extends Controller
             ->when($filters['priority'] !== 'all', fn ($query) => $query->where('priority', $filters['priority']))
             ->when($filters['due_date'], fn ($query, $date) => $query->dueOn($date))
             ->when($filters['tag'], fn ($query, $tag) => $query->whereHas('tags', fn ($tags) => $tags->whereKey($tag)))
-            ->with('tags')
+            ->with(['tags', 'subtasks'])
             ->withCount('files')
             ->orderByRaw('due_date is null')
             ->orderBy('due_date')
@@ -95,9 +97,15 @@ class TaskController extends Controller
      */
     public function store(StoreTaskRequest $request): RedirectResponse
     {
-        $task = $request->user()->tasks()->create($request->safe()->except(['attachments', 'tags']));
+        // Tudo ou nada: se as etiquetas ou as subtarefas falharem, a tarefa não fica criada a meio
+        $task = DB::transaction(function () use ($request): Task {
+            $task = $request->user()->tasks()->create($request->safe()->except(['attachments', 'tags', 'subtasks']));
 
-        $task->tags()->sync($request->validated('tags') ?? []);
+            $task->tags()->sync($request->validated('tags') ?? []);
+            $task->syncSubtasks($request->validated('subtasks') ?? []);
+
+            return $task;
+        });
 
         $this->storeAttachments($request, $task);
 
@@ -112,7 +120,7 @@ class TaskController extends Controller
         $this->authorize('view', $task);
 
         return Inertia::render('Tasks/Show', [
-            'task' => $task->load(['files', 'tags']),
+            'task' => $task->load(['files', 'tags', 'subtasks']),
         ]);
     }
 
@@ -124,7 +132,7 @@ class TaskController extends Controller
         $this->authorize('update', $task);
 
         return Inertia::render('Tasks/Edit', [
-            'task' => $task->load(['files', 'tags']),
+            'task' => $task->load(['files', 'tags', 'subtasks']),
             'tags' => $this->userTags($request),
         ]);
     }
@@ -136,15 +144,20 @@ class TaskController extends Controller
     {
         $this->authorize('update', $task);
 
-        $task->update($request->safe()->except(['attachments', 'tags']));
+        DB::transaction(function () use ($request, $task): void {
+            $task->update($request->safe()->except(['attachments', 'tags', 'subtasks']));
 
-        // Um formulário com ficheiros não consegue enviar uma lista vazia: sem o campo, a tarefa fica sem etiquetas
-        $changes = $task->tags()->sync($request->validated('tags') ?? []);
+            // Um formulário com ficheiros não consegue enviar uma lista vazia: sem o campo, a tarefa fica sem etiquetas
+            $changes = $task->tags()->sync($request->validated('tags') ?? []);
 
-        // Mudar só as etiquetas também conta como alteração da tarefa: um rascunho antigo deixa de servir
-        if ($changes['attached'] !== [] || $changes['detached'] !== []) {
-            $task->touch();
-        }
+            // Mudar só as etiquetas também conta como alteração da tarefa: um rascunho antigo deixa de servir
+            if ($changes['attached'] !== [] || $changes['detached'] !== []) {
+                $task->touch();
+            }
+
+            // Tal como as etiquetas: sem o campo, a tarefa fica sem subtarefas
+            $task->syncSubtasks($request->validated('subtasks') ?? []);
+        });
 
         $this->storeAttachments($request, $task);
 
@@ -183,6 +196,18 @@ class TaskController extends Controller
         $this->authorize('restore', $task);
 
         $task->restore();
+
+        return $this->done($request);
+    }
+
+    /**
+     * Alterna o estado de uma subtarefa (a rota garante que pertence à tarefa).
+     */
+    public function toggleSubtask(Request $request, Task $task, Subtask $subtask): JsonResponse|RedirectResponse
+    {
+        $this->authorize('update', $task);
+
+        $subtask->update(['completed' => ! $subtask->completed]);
 
         return $this->done($request);
     }

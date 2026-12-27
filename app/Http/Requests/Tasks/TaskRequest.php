@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Tasks;
 
+use App\Models\Subtask;
 use App\Models\Tag;
 use App\Models\Task;
 use Closure;
@@ -78,8 +79,32 @@ abstract class TaskRequest extends FormRequest
             'notes' => ['nullable', 'string', 'max:5000'],
             'priority' => ['required', Rule::in(Task::PRIORITIES)],
             'tags' => ['nullable', 'array', 'max:'.Tag::MAX_PER_TASK],
+            ...$this->subtaskRules(),
             'attachments' => ['nullable', 'array', 'max:10'],
             'attachments.*' => ['file', 'mimes:'.implode(',', self::ATTACHMENT_EXTENSIONS), 'max:10240'],
+        ];
+    }
+
+    /**
+     * @return array<string, array<int, mixed>>
+     */
+    private function subtaskRules(): array
+    {
+        $subtasks = $this->input('subtasks');
+
+        $rules = ['subtasks' => ['nullable', 'array', 'max:'.Subtask::MAX_PER_TASK]];
+
+        // Com subtarefas a mais o pedido já é recusado; não se valida cada uma
+        if (is_array($subtasks) && count($subtasks) > Subtask::MAX_PER_TASK) {
+            return $rules;
+        }
+
+        return [
+            ...$rules,
+            'subtasks.*' => ['array'],
+            'subtasks.*.id' => ['nullable', 'integer'],
+            'subtasks.*.title' => ['required', 'string', 'max:255'],
+            'subtasks.*.completed' => ['nullable', 'boolean'],
         ];
     }
 
@@ -110,6 +135,9 @@ abstract class TaskRequest extends FormRequest
             'tags.max' => 'Uma tarefa pode ter no máximo :max etiquetas.',
             'tags.*.exists' => 'Escolha uma das suas etiquetas.',
             'tags.*.integer' => 'Escolha uma das suas etiquetas.',
+            'subtasks.max' => 'Uma tarefa pode ter no máximo :max subtarefas.',
+            'subtasks.*.title.required' => 'Escreva a subtarefa ou remova-a.',
+            'subtasks.*.title.max' => 'Cada subtarefa pode ter no máximo :max caracteres.',
             'attachments.max' => 'Pode anexar no máximo :max ficheiros de cada vez.',
             'attachments.*.max' => 'Cada anexo pode ter no máximo 10 MB.',
         ];
@@ -130,6 +158,8 @@ abstract class TaskRequest extends FormRequest
             'completed' => 'estado',
             'attachments' => 'anexos',
             'tags' => 'etiquetas',
+            'subtasks' => 'subtarefas',
+            'subtasks.*.title' => 'subtarefa',
         ];
     }
 }

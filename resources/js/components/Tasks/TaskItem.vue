@@ -6,7 +6,7 @@ import { priorityOf } from '@/lib/priority';
 import type { Task } from '@/types/task';
 import { Link } from '@inertiajs/vue3';
 import { TASK_ROW_STATE } from '@/composables/useTaskActions';
-import { ChevronDown, Paperclip, Trash2 } from 'lucide-vue-next';
+import { ChevronDown, ListChecks, Paperclip, Trash2 } from 'lucide-vue-next';
 import { computed, inject } from 'vue';
 
 /**
@@ -35,6 +35,17 @@ const timeRange = computed(() => formatTimeRange(props.task.start_time, props.ta
 const rowState = inject(TASK_ROW_STATE, null);
 const completed = computed(() => rowState?.completed.get(props.task.id) ?? props.task.completed);
 
+/**
+ * Subtarefas, com o estado do clique enquanto o servidor não responde
+ */
+const subtasks = computed(() =>
+    (props.task.subtasks ?? []).map((subtask) => ({
+        ...subtask,
+        completed: rowState?.subtasks.get(subtask.id) ?? subtask.completed,
+    })),
+);
+const subtasksDone = computed(() => subtasks.value.filter((subtask) => subtask.completed).length);
+
 function toggleComplete() {
     // O pedido anterior desta tarefa ainda corre: o clique é ignorado, para o visto não ficar ao contrário do servidor
     if (rowState?.toggling.has(props.task.id)) return;
@@ -49,6 +60,8 @@ function toggleComplete() {
 .accordion-enter-active,
 .accordion-leave-active {
     transition: all 0.2s ease;
+    /* O conteúdo não sai por cima das linhas seguintes enquanto abre ou fecha */
+    overflow: hidden;
 }
 
 .accordion-enter-from,
@@ -120,6 +133,13 @@ function toggleComplete() {
                             <span class="sr-only">Etiquetas:</span>
                             <TagChip v-for="tag in task.tags" :key="tag.id" :tag="tag" />
                         </span>
+
+                        <!-- Subtarefas concluídas / total -->
+                        <small v-if="subtasks.length > 0" class="flex items-center gap-1 whitespace-nowrap text-xs text-gray-500 dark:text-gray-400">
+                            <ListChecks class="h-3.5 w-3.5" aria-hidden="true" />
+                            <span aria-hidden="true">{{ subtasksDone }}/{{ subtasks.length }}</span>
+                            <span class="sr-only">{{ subtasksDone }} de {{ subtasks.length }} subtarefas concluídas</span>
+                        </small>
                     </span>
 
                     <!-- Botão de marcar como concluída: o rótulo é fixo e o estado vem de aria-pressed -->
@@ -163,6 +183,26 @@ function toggleComplete() {
                     <strong class="mx-3">Prioridade:</strong>
                     <span :class="priority.text">{{ priority.label }}</span>
                 </p>
+
+                <!-- Subtarefas: podem ser concluídas aqui mesmo (só nas listas com ações; noutros sítios ficam só de leitura) -->
+                <fieldset v-if="subtasks.length > 0" class="mx-3 mb-2 mt-3" :disabled="!rowState">
+                    <legend class="mb-1 font-bold">Subtarefas</legend>
+                    <ul class="space-y-1">
+                        <li v-for="subtask in subtasks" :key="subtask.id">
+                            <label class="flex cursor-pointer items-start gap-2">
+                                <!-- Enquanto o pedido anterior corre, o clique é anulado: uma caixa nativa mudava sozinha e ficava ao contrário do servidor -->
+                                <input
+                                    type="checkbox"
+                                    class="mt-1 h-4 w-4 shrink-0 rounded border-gray-400 accent-green-600 focus-visible:outline-none dark:[color-scheme:dark] focus-visible:ring-2 focus-visible:ring-ring"
+                                    :checked="subtask.completed"
+                                    @click="rowState?.togglingSubtasks.has(subtask.id) && $event.preventDefault()"
+                                    @change="rowState?.toggleSubtask(task.id, subtask.id, !subtask.completed)"
+                                />
+                                <span class="min-w-0 break-words" :class="{ 'text-gray-400 line-through': subtask.completed }">{{ subtask.title }}</span>
+                            </label>
+                        </li>
+                    </ul>
+                </fieldset>
 
                 <!-- Ações: Ver detalhes, editar ou eliminar -->
                 <!-- Mesmo espaçamento de antes (8 + 20 + 12 px); flex-wrap deixa os botões mudar de linha em painéis estreitos -->

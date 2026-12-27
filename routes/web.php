@@ -24,6 +24,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::delete('/tasks/files/{file}', [TaskController::class, 'deleteFile'])->name('tasks.deleteFile');
 
     Route::patch('/tasks/{task}/restore', [TaskController::class, 'restore'])->withTrashed()->name('tasks.restore');
+    Route::patch('/tasks/{task}/subtasks/{subtask}/toggle', [TaskController::class, 'toggleSubtask'])
+        ->scopeBindings()
+        ->name('tasks.subtasks.toggle');
     Route::patch('/tasks/{task}/toggle', [TaskController::class, 'toggle'])->name('tasks.toggle');
     Route::put('/tasks/{task}/reschedule', [TaskController::class, 'reschedule'])->name('tasks.reschedule');
 

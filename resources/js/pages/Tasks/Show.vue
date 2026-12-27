@@ -7,6 +7,7 @@ import { priorityOf } from '@/lib/priority';
 import type { BreadcrumbItem } from '@/types';
 import type { Task } from '@/types/task';
 import { Head, Link } from '@inertiajs/vue3';
+import { Check, Circle } from 'lucide-vue-next';
 import { computed } from 'vue';
 
 const props = defineProps<{
@@ -56,6 +57,19 @@ const timeRange = computed(() => formatTimeRange(props.task.start_time, props.ta
                     <strong class="mr-2">Etiquetas:</strong>
                     <TagChip v-for="tag in task.tags" :key="tag.id" :tag="tag" />
                 </p>
+
+                <!-- Subtarefas (só de leitura; concluem-se nas listas ou ao editar) -->
+                <div v-if="task.subtasks && task.subtasks.length" class="mt-6">
+                    <h2 class="mb-2 text-lg font-semibold">Subtarefas</h2>
+                    <ul class="space-y-1">
+                        <li v-for="subtask in task.subtasks" :key="subtask.id" class="flex items-start gap-2">
+                            <Check v-if="subtask.completed" class="mt-1 h-4 w-4 shrink-0 text-green-500" aria-hidden="true" />
+                            <Circle v-else class="mt-1 h-4 w-4 shrink-0 text-gray-400" aria-hidden="true" />
+                            <span class="min-w-0 break-words" :class="{ 'text-gray-400 line-through': subtask.completed }">{{ subtask.title }}</span>
+                            <span class="sr-only">{{ subtask.completed ? '(concluída)' : '(por concluir)' }}</span>
+                        </li>
+                    </ul>
+                </div>
 
                 <!-- Lista de anexos -->
                 <div v-if="task.files && task.files.length" class="mt-6">

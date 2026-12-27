@@ -43,6 +43,7 @@ class Task extends Model
             // Não depende do "cascade" da base de dados para limpar os registos
             $task->files()->toBase()->delete();
             $task->tags()->detach();
+            $task->subtasks()->toBase()->delete();
 
             TaskFile::deleteFromDisk($task->filePathsToDelete);
             $task->filePathsToDelete = [];
@@ -118,6 +119,68 @@ class Task extends Model
     public function files(): HasMany
     {
         return $this->hasMany(TaskFile::class);
+    }
+
+    /**
+     * Subtarefas, pela ordem definida no formulário.
+     */
+    public function subtasks(): HasMany
+    {
+        return $this->hasMany(Subtask::class)->orderBy('position')->orderBy('id');
+    }
+
+    /**
+     * Deixa as subtarefas iguais à lista recebida, pela ordem em que vem: atualiza as que trazem o id
+     * de uma subtarefa desta tarefa, cria as restantes e apaga as que não vêm.
+     *
+     * @param  array<int, array{id?: int|string|null, title: string, completed?: mixed}>  $items
+     */
+    public function syncSubtasks(array $items): void
+    {
+        // Os dados validados não vêm garantidamente pela ordem dos índices do formulário
+        ksort($items);
+
+        $existing = $this->subtasks()->get()->keyBy('id');
+        $changed = false;
+
+        // A tarefa é tocada uma só vez no fim, e não a cada subtarefa gravada
+        static::withoutTouching(function () use ($items, $existing, &$changed): void {
+            foreach (array_values($items) as $position => $item) {
+                $attributes = [
+                    'title' => $item['title'],
+                    'completed' => filter_var($item['completed'] ?? false, FILTER_VALIDATE_BOOLEAN),
+                    'position' => $position,
+                ];
+
+                // Um id que não é desta tarefa, que já não existe ou que vem repetido é tratado como subtarefa nova
+                $subtask = $existing->pull((int) ($item['id'] ?? 0));
+
+                if (! $subtask) {
+                    $this->subtasks()->create($attributes);
+                    $changed = true;
+
+                    continue;
+                }
+
+                $subtask->fill($attributes);
+
+                if ($subtask->isDirty()) {
+                    $subtask->save();
+                    $changed = true;
+                }
+            }
+        });
+
+        // O que sobrou não veio na lista: é para apagar
+        if ($existing->isNotEmpty()) {
+            $this->subtasks()->whereKey($existing->keys()->all())->toBase()->delete();
+            $changed = true;
+        }
+
+        // Mudar só as subtarefas também conta como alteração da tarefa: um rascunho antigo deixa de servir
+        if ($changed) {
+            $this->touch();
+        }
     }
 
     /**

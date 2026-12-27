@@ -15,6 +15,8 @@ export interface TaskDraft {
     completed: boolean;
     /** Ids das etiquetas escolhidas (os rascunhos mais antigos não o têm) */
     tags?: number[];
+    /** Subtarefas tal como estavam no formulário (os rascunhos mais antigos não as têm) */
+    subtasks?: { id: number | null; title: string; completed: boolean }[];
     /** updated_at da tarefa quando o rascunho foi escrito; null ao criar. Um rascunho de uma versão antiga é ignorado. */
     basis: string | null;
 }
