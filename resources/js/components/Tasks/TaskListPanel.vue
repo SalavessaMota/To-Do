@@ -72,6 +72,11 @@ function toggle(id: number) {
             {{ isToday ? 'HOJE' : title }}
         </h2>
 
+        <!-- Ações do painel (por exemplo, passar todas as atrasadas para hoje); só com tarefas na lista -->
+        <div v-if="$slots.actions && !hasNoTasks" class="mb-3 flex justify-end pr-2">
+            <slot name="actions" />
+        </div>
+
         <!-- Lista de tarefas com scroll. É uma div simples: o ScrollArea não limitava a largura
              do conteúdo, por isso as linhas compridas saíam do painel e ficavam cortadas. -->
         <!-- relative: os textos só para leitores de ecrã (sr-only) ficam presos a esta caixa e não esticam a página -->

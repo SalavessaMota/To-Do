@@ -269,18 +269,49 @@ class TaskController extends Controller
 
         $validated = $request->validated();
 
-        // Arrastada para depois do fim da repetição, a série passa a acabar nesta ocorrência
-        if ($task->recurrence_until && $validated['due_date'] > substr((string) $task->recurrence_until, 0, 10)) {
-            $task->recurrence_until = $validated['due_date'];
-        }
-
-        $task->update([
-            'due_date' => $validated['due_date'],
+        $task->moveTo($validated['due_date'], [
             'start_time' => $validated['start_time'] ?? null,
             'end_time' => $validated['end_time'] ?? null,
         ]);
 
         return response()->json(['success' => true]);
+    }
+
+    /**
+     * Passa para hoje uma tarefa atrasada por concluir. As horas mantêm-se.
+     */
+    public function moveToToday(Request $request, Task $task): JsonResponse|RedirectResponse
+    {
+        $this->authorize('update', $task);
+
+        $today = $request->user()->today();
+
+        // Só faz sentido para o que ficou para trás: uma tarefa futura ou já concluída não é puxada para hoje
+        abort_unless(! $task->completed && $task->due_date && substr((string) $task->due_date, 0, 10) < $today, 422);
+
+        $task->postponeTo($today);
+
+        return $this->done($request, ['moved' => 1]);
+    }
+
+    /**
+     * Passa para hoje todas as tarefas atrasadas por concluir do utilizador.
+     */
+    public function moveOverdueToToday(Request $request): JsonResponse|RedirectResponse
+    {
+        $today = $request->user()->today();
+
+        // Uma a uma, pelo modelo: as tarefas que se repetem acertam a série ao mudar de dia
+        $moved = DB::transaction(function () use ($request, $today): int {
+            // Com bloqueio: uma tarefa concluída noutro pedido neste instante já não é movida
+            $tasks = $request->user()->tasks()->overdue($today)->lockForUpdate()->get();
+
+            $tasks->each->postponeTo($today);
+
+            return $tasks->count();
+        });
+
+        return $this->done($request, ['moved' => $moved]);
     }
 
     /**

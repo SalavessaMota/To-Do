@@ -7,7 +7,8 @@ import type { Task } from '@/types/task';
 import { Link } from '@inertiajs/vue3';
 import { TASK_ROW_STATE } from '@/composables/useTaskActions';
 import { recurrenceLabel } from '@/lib/recurrence';
-import { ChevronDown, ListChecks, Paperclip, Repeat, Trash2 } from 'lucide-vue-next';
+import { useUserToday } from '@/composables/useUserToday';
+import { CalendarCheck, ChevronDown, ListChecks, Paperclip, Repeat, Trash2 } from 'lucide-vue-next';
 import { computed, inject } from 'vue';
 
 /**
@@ -47,6 +48,10 @@ const subtasks = computed(() =>
     })),
 );
 const subtasksDone = computed(() => subtasks.value.filter((subtask) => subtask.completed).length);
+
+// Atrasada: de um dia anterior e por concluir. Só essas podem ser passadas para hoje.
+// "Hoje" é lido de cada vez: com a página aberta de um dia para o outro, as linhas acompanham os dados novos
+const overdue = computed(() => !completed.value && !!props.task.due_date && props.task.due_date.slice(0, 10) < useUserToday());
 
 function toggleComplete() {
     // O pedido anterior desta tarefa ainda corre: o clique é ignorado, para o visto não ficar ao contrário do servidor
@@ -224,6 +229,12 @@ function toggleComplete() {
 
                     <Button variant="secondary" class="ml-2" as-child>
                         <Link :href="route('tasks.edit', task.id)" prefetch>Editar</Link>
+                    </Button>
+
+                    <!-- Só nas tarefas atrasadas, e só nas listas com ações -->
+                    <Button v-if="overdue && rowState" variant="outline" :aria-label="`Passar para hoje a tarefa ${task.title}`" @click="rowState.moveToToday(task.id)">
+                        <CalendarCheck class="h-4 w-4" aria-hidden="true" />
+                        Passar para hoje
                     </Button>
 
                     <Button variant="destructive" @click="$emit('delete-task', task.id)" :aria-label="`Eliminar a tarefa ${task.title}`">

@@ -34,6 +34,11 @@ class Task extends Model
      */
     protected array $filePathsToDelete = [];
 
+    /**
+     * Enquanto está a true, mudar a data não recomeça a série de uma tarefa que se repete.
+     */
+    protected bool $keepsSeries = false;
+
     protected static function booted(): void
     {
         // Só na eliminação definitiva é que os anexos saem do disco, e só depois de a tarefa
@@ -67,7 +72,10 @@ class Task extends Model
 
             // A série (re)começa na data da tarefa quando a repetição é definida e sempre que o utilizador muda
             // a data ou o tipo de repetição. Uma ocorrência criada pela anterior já traz a data de partida.
-            if ($task->recurrence_anchor === null || ($task->exists && $task->isDirty(['due_date', 'recurrence']))) {
+            // Passar uma ocorrência atrasada para hoje não muda a série (ver postponeTo).
+            $rebase = $task->exists && $task->isDirty(['due_date', 'recurrence']) && ! $task->keepsSeries;
+
+            if ($task->recurrence_anchor === null || $rebase) {
                 $task->recurrence_anchor = $task->due_date;
             }
         });
@@ -184,7 +192,7 @@ class Task extends Model
             'daily' => $earliest,
             'weekdays' => $earliest->isWeekend() ? $earliest->copy()->nextWeekday() : $earliest,
             // Mesmo dia da semana da tarefa
-            'weekly' => $due->copy()->addWeeks((int) ceil($due->diffInDays($earliest) / 7)),
+            'weekly' => $this->nextWeekly($due, $earliest),
             'monthly', 'yearly' => $this->nextFromAnchor($due, $earliest),
         };
 
@@ -196,6 +204,19 @@ class Task extends Model
         $until = $this->recurrence_until ? substr((string) $this->recurrence_until, 0, 10) : null;
 
         return $until !== null && $next > $until ? null : $next;
+    }
+
+    /**
+     * Repetição semanal: o dia da semana é o da data de partida da série, mesmo que esta ocorrência
+     * tenha sido passada para outro dia.
+     */
+    private function nextWeekly(Carbon $due, Carbon $earliest): Carbon
+    {
+        $anchor = $this->recurrence_anchor ? Carbon::parse(substr((string) $this->recurrence_anchor, 0, 10)) : $due;
+        $days = (int) $anchor->diffInDays($earliest, false);
+
+        // A data de partida pode estar depois do primeiro dia aceitável (não acontece nas séries criadas pela aplicação)
+        return $days <= 0 ? $anchor->copy() : $anchor->copy()->addWeeks((int) ceil($days / 7));
     }
 
     /**
@@ -280,6 +301,36 @@ class Task extends Model
             // A eliminação definitiva limpa também a ligação (ver forceDeleted)
             $next->forceDelete();
             $this->next_occurrence_id = null;
+        }
+    }
+
+    /**
+     * Muda a tarefa de dia (arrastar no calendário, "passar para hoje"), com outros atributos se vierem.
+     * Numa tarefa que se repete, ir para depois do fim da repetição faz a série acabar nesta ocorrência.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    public function moveTo(string $date, array $attributes = []): void
+    {
+        if ($this->recurrence_until && $date > substr((string) $this->recurrence_until, 0, 10)) {
+            $this->recurrence_until = $date;
+        }
+
+        $this->update(['due_date' => $date, ...$attributes]);
+    }
+
+    /**
+     * Adia só esta ocorrência (passar uma tarefa atrasada para hoje): a data muda, a série não.
+     * A renda do dia 1 paga a 17 continua a repetir-se no dia 1.
+     */
+    public function postponeTo(string $date): void
+    {
+        $this->keepsSeries = true;
+
+        try {
+            $this->moveTo($date);
+        } finally {
+            $this->keepsSeries = false;
         }
     }
 

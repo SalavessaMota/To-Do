@@ -12,7 +12,7 @@ import type { BreadcrumbItem } from '@/types';
 import type { Task } from '@/types/task';
 import { Head, router } from '@inertiajs/vue3';
 import axios from 'axios';
-import { Loader2 } from 'lucide-vue-next';
+import { CalendarCheck, Loader2 } from 'lucide-vue-next';
 import { ref } from 'vue';
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Início', href: '/dashboard' }];
@@ -27,7 +27,20 @@ const props = defineProps<{
 
 const { toast } = useToast();
 
-const { toggleTask, deleteTask } = useTaskActions();
+const { toggleTask, deleteTask, moveOverdueToToday } = useTaskActions();
+
+// Enquanto o pedido corre, o botão fica bloqueado e mostra o indicador
+const movingOverdue = ref(false);
+
+async function moveAllToToday() {
+    movingOverdue.value = true;
+
+    try {
+        await moveOverdueToToday();
+    } finally {
+        movingOverdue.value = false;
+    }
+}
 
 /**
  * Sugestões baseadas em cidade e interesses
@@ -127,7 +140,15 @@ const todayFormatted = formatDate(userToday, 'short');
             <!-- motion-stagger: ao abrir a página os três painéis entram em sequência; o gráfico e as sugestões vêm a seguir -->
             <div class="motion-stagger grid auto-rows-min gap-6 xl:grid-cols-3">
                 <div class="min-w-0 rounded-xl border border-zinc-300 p-4 dark:border-zinc-700">
-                    <TaskListPanel title="Tarefas por concluir (dias anteriores)" :tasks="uncompletedPastTasks" @toggle="toggleTask" @delete="deleteTask" />
+                    <TaskListPanel title="Tarefas por concluir (dias anteriores)" :tasks="uncompletedPastTasks" @toggle="toggleTask" @delete="deleteTask">
+                        <template #actions>
+                            <Button variant="outline" size="sm" :disabled="movingOverdue" @click="moveAllToToday">
+                                <Loader2 v-if="movingOverdue" class="h-4 w-4 animate-spin" aria-hidden="true" />
+                                <CalendarCheck v-else class="h-4 w-4" aria-hidden="true" />
+                                Passar todas para hoje
+                            </Button>
+                        </template>
+                    </TaskListPanel>
                 </div>
 
                 <div class="min-w-0 rounded-xl border border-zinc-300 p-4 dark:border-zinc-700">

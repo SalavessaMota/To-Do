@@ -18,6 +18,8 @@ export interface TaskRowState {
     subtasks: Map<number, boolean>;
     /** Subtarefas cujo pedido ainda corre: um novo clique na caixa é ignorado (ver TaskItem). */
     togglingSubtasks: Set<number>;
+    /** Passa para hoje uma tarefa atrasada (ver TaskItem). */
+    moveToToday: (taskId: number) => void;
     /** Conclui ou reabre uma subtarefa (ver TaskItem). */
     toggleSubtask: (taskId: number, subtaskId: number, completed: boolean) => void;
 }
@@ -133,6 +135,7 @@ export function useTaskActions() {
         subtasks: reactive(new Map<number, boolean>()),
         togglingSubtasks: new Set<number>(),
         toggleSubtask,
+        moveToToday,
     };
 
     provide(TASK_ROW_STATE, state);
@@ -375,5 +378,50 @@ export function useTaskActions() {
         release(loaded, clear);
     }
 
-    return { toggleTask, deleteTask };
+    // Pedidos de "passar para hoje" em curso: por tarefa, e o de todas as atrasadas
+    const moving = new Set<number>();
+    let movingAll = false;
+
+    async function moveToToday(taskId: number) {
+        if (moving.has(taskId) || movingAll) return;
+
+        moving.add(taskId);
+
+        try {
+            await axios.patch(route('tasks.move-to-today', taskId), {}, JSON_REQUEST);
+
+            toast({ title: 'Tarefa passada para hoje.' });
+
+            await refresh();
+        } catch (error) {
+            failed(error, 'Não foi possível passar a tarefa para hoje.');
+        } finally {
+            moving.delete(taskId);
+        }
+    }
+
+    async function moveOverdueToToday() {
+        // Com uma tarefa a ser passada à parte, espera-se por ela: os dois pedidos ao mesmo tempo davam avisos a dobrar
+        if (movingAll || moving.size > 0) return;
+
+        movingAll = true;
+
+        try {
+            const { data } = await axios.patch<{ moved: number }>(route('tasks.overdue.move-to-today'), {}, JSON_REQUEST);
+
+            // Zero: a lista estava desatualizada (as tarefas foram tratadas noutro separador)
+            const title =
+                data.moved === 0 ? 'Não havia tarefas por passar.' : data.moved === 1 ? '1 tarefa passada para hoje.' : `${data.moved} tarefas passadas para hoje.`;
+
+            toast({ title });
+
+            await refresh();
+        } catch (error) {
+            failed(error, 'Não foi possível passar as tarefas para hoje.');
+        } finally {
+            movingAll = false;
+        }
+    }
+
+    return { toggleTask, deleteTask, moveOverdueToToday };
 }

@@ -23,6 +23,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/tasks/files/{file}', [TaskController::class, 'downloadFile'])->name('tasks.files.download');
     Route::delete('/tasks/files/{file}', [TaskController::class, 'deleteFile'])->name('tasks.deleteFile');
 
+    Route::patch('/tasks/overdue/move-to-today', [TaskController::class, 'moveOverdueToToday'])->name('tasks.overdue.move-to-today');
+    Route::patch('/tasks/{task}/move-to-today', [TaskController::class, 'moveToToday'])->name('tasks.move-to-today');
     Route::patch('/tasks/{task}/restore', [TaskController::class, 'restore'])->withTrashed()->name('tasks.restore');
     Route::patch('/tasks/{task}/subtasks/{subtask}/toggle', [TaskController::class, 'toggleSubtask'])
         ->scopeBindings()
