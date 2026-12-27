@@ -265,6 +265,17 @@ it('o email do lembrete tem o título, a data por extenso e a ligação para a t
         ->and((new TaskReminder($task))->via($this->user))->toBe(['mail']);
 });
 
+it('o email do lembrete sai com as cores e o nome da aplicação', function () {
+    $task = reminding($this->user, '2026-06-20', '09:30', 30, ['title' => 'Dentista']);
+
+    $html = (string) (new TaskReminder($task))->toMail($this->user)->render();
+
+    // O botão vem na cor de marca (índigo) e o cabeçalho com o nome da aplicação, não com o logótipo do Laravel
+    expect(config('mail.markdown.theme'))->toBe('todo')
+        ->and($html)->toContain('#4f46e5', config('app.name'), 'Ver a tarefa')
+        ->not->toContain('laravel.com/img');
+});
+
 it('um email que falha não impede os lembretes seguintes', function () {
     // Com o canal verdadeiro (e o correio falso), para a falha acontecer durante o envio
     Notification::swap(new ChannelManager(app()));
