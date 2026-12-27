@@ -15,8 +15,9 @@ export interface LeaveGuardHooks {
  *
  * - Navegação dentro da aplicação (links, menu): a visita é suspensa e mostra-se um diálogo da
  *   aplicação (ver LeaveConfirmDialog); "confirmLeave" retoma a visita, "cancelLeave" fica na página.
- * - Recarregar, fechar o separador, sair do site ou usar os botões de recuar e avançar: o browser
- *   mostra o seu próprio aviso (ou nenhum, no caso de recuar), que não pode ser personalizado.
+ * - Recarregar, fechar o separador, sair do site ou usar os botões de recuar e avançar: não há aviso.
+ *   O único possível seria o do próprio browser, que não pode ser personalizado, e o projeto não usa
+ *   alertas de sistema. Quem recarrega ou volta atrás recupera o que escreveu pelo rascunho do formulário.
  *
  * Não interfere com o envio do formulário nem com ações na mesma página (por exemplo, eliminar um anexo).
  */
@@ -117,16 +118,6 @@ export function useLeaveGuard(hasUnsavedChanges: () => boolean, hooks: LeaveGuar
         leaveDialogOpen.value = false;
     }
 
-    function onBeforeUnload(event: BeforeUnloadEvent) {
-        if (leaving || !hasUnsavedChanges()) {
-            return;
-        }
-
-        event.preventDefault();
-        // Os browsers antigos precisam de um valor para mostrarem o aviso
-        event.returnValue = '';
-    }
-
     // Ao voltar atrás, o browser pode repor a página tal como ficou em memória: os estados provisórios são limpos
     function onPageShow(event: PageTransitionEvent) {
         if (event.persisted) {
@@ -136,13 +127,11 @@ export function useLeaveGuard(hasUnsavedChanges: () => boolean, hooks: LeaveGuar
     }
 
     onMounted(() => {
-        window.addEventListener('beforeunload', onBeforeUnload);
         window.addEventListener('pageshow', onPageShow);
     });
 
     onBeforeUnmount(() => {
         stopListening();
-        window.removeEventListener('beforeunload', onBeforeUnload);
         window.removeEventListener('pageshow', onPageShow);
     });
 
