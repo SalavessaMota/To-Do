@@ -4,8 +4,9 @@ import { formatDate, formatDuration, formatTimeRange } from '@/lib/dates';
 import { priorityOf } from '@/lib/priority';
 import type { Task } from '@/types/task';
 import { Link } from '@inertiajs/vue3';
+import { TASK_ROW_STATE } from '@/composables/useTaskActions';
 import { ChevronDown, Paperclip, Trash2 } from 'lucide-vue-next';
-import { computed } from 'vue';
+import { computed, inject } from 'vue';
 
 /**
  * Props recebidas:
@@ -17,7 +18,7 @@ const props = defineProps<{
     isExpanded: boolean;
 }>();
 
-defineEmits<{
+const emit = defineEmits<{
     (e: 'toggle-expand', id: number): void;
     (e: 'toggle-complete', id: number): void;
     (e: 'delete-task', id: number): void;
@@ -25,6 +26,21 @@ defineEmits<{
 
 const priority = computed(() => priorityOf(props.task.priority));
 const timeRange = computed(() => formatTimeRange(props.task.start_time, props.task.end_time));
+
+/**
+ * Estado "concluída" mostrado: o do clique, enquanto o servidor não responde, ou o da tarefa.
+ * Assim o visto muda no instante em que se clica (ver useTaskActions).
+ */
+const rowState = inject(TASK_ROW_STATE, null);
+const completed = computed(() => rowState?.completed.get(props.task.id) ?? props.task.completed);
+
+function toggleComplete() {
+    // O pedido anterior desta tarefa ainda corre: o clique é ignorado, para o visto não ficar ao contrário do servidor
+    if (rowState?.toggling.has(props.task.id)) return;
+
+    rowState?.completed.set(props.task.id, !completed.value);
+    emit('toggle-complete', props.task.id);
+}
 </script>
 
 <style scoped>
@@ -75,7 +91,7 @@ const timeRange = computed(() => formatTimeRange(props.task.start_time, props.ta
                     <!-- Título com possível ícone de anexo e risco se concluída -->
                     <!-- Em painéis estreitos o título muda de linha (com hifenização) e a data/hora passa para baixo,
                          em vez de empurrarem os botões para fora. Quando tudo cabe, fica numa só linha como sempre. -->
-                    <span class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 font-medium" :class="{ 'text-gray-400 line-through': task.completed }">
+                    <span class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 font-medium" :class="{ 'text-gray-400 line-through': completed }">
                         <span class="flex min-w-0 items-start gap-1">
                             <!-- O clipe acompanha a primeira linha do título -->
                             <span v-if="(task.files_count ?? 0) > 0" class="mx-2 mt-1 shrink-0" title="Tem anexos">
@@ -97,23 +113,26 @@ const timeRange = computed(() => formatTimeRange(props.task.start_time, props.ta
                     <!-- Botão de marcar como concluída: o rótulo é fixo e o estado vem de aria-pressed -->
                     <button
                         type="button"
-                        @click.stop="$emit('toggle-complete', task.id)"
+                        @click.stop="toggleComplete"
                         class="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        :aria-pressed="task.completed"
+                        :aria-pressed="completed"
                         :aria-label="`Tarefa concluída: ${task.title}`"
                     >
-                        <!-- Ícone de tarefa concluída -->
-                        <svg v-if="task.completed" class="h-5 w-5 text-green-500" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
-                            <path
-                                d="M10 .5a9.5 9.5 0 1 0 9.5 9.5A9.51 9.51 0 0 0 10 .5Zm3.707 8.207-4 4a1 1 0 0 1-1.414 0l-2-2a1 1 0 0 1 1.414-1.414L9 10.586l3.293-3.293a1 1 0 0 1 1.414 1.414Z"
-                            />
-                        </svg>
+                        <!-- O ícone novo entra com um pequeno salto quando o estado muda (não ao carregar a página) -->
+                        <Transition name="motion-pop" mode="out-in">
+                            <!-- Ícone de tarefa concluída -->
+                            <svg v-if="completed" key="done" class="h-5 w-5 text-green-500" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
+                                <path
+                                    d="M10 .5a9.5 9.5 0 1 0 9.5 9.5A9.51 9.51 0 0 0 10 .5Zm3.707 8.207-4 4a1 1 0 0 1-1.414 0l-2-2a1 1 0 0 1 1.414-1.414L9 10.586l3.293-3.293a1 1 0 0 1 1.414 1.414Z"
+                                />
+                            </svg>
 
-                        <!-- Ícone de tarefa por concluir -->
-                        <svg v-else class="h-5 w-5 text-gray-500 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 20 20" aria-hidden="true">
-                            <!-- Sem preenchimento: no modo escuro um disco branco parecia uma tarefa selecionada -->
-                            <circle cx="10" cy="10" r="9" stroke-width="2" fill="none" />
-                        </svg>
+                            <!-- Ícone de tarefa por concluir -->
+                            <svg v-else key="todo" class="h-5 w-5 text-gray-500 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 20 20" aria-hidden="true">
+                                <!-- Sem preenchimento: no modo escuro um disco branco parecia uma tarefa selecionada -->
+                                <circle cx="10" cy="10" r="9" stroke-width="2" fill="none" />
+                            </svg>
+                        </Transition>
                     </button>
                 </div>
             </div>
@@ -136,12 +155,13 @@ const timeRange = computed(() => formatTimeRange(props.task.start_time, props.ta
                 <!-- Ações: Ver detalhes, editar ou eliminar -->
                 <!-- Mesmo espaçamento de antes (8 + 20 + 12 px); flex-wrap deixa os botões mudar de linha em painéis estreitos -->
                 <div class="ml-2 mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+                    <!-- prefetch: a página começa a ser pedida ao passar o rato, para abrir mais depressa -->
                     <Button variant="outline" as-child>
-                        <Link :href="route('tasks.show', task.id)">Detalhes</Link>
+                        <Link :href="route('tasks.show', task.id)" prefetch>Detalhes</Link>
                     </Button>
 
                     <Button variant="secondary" class="ml-2" as-child>
-                        <Link :href="route('tasks.edit', task.id)">Editar</Link>
+                        <Link :href="route('tasks.edit', task.id)" prefetch>Editar</Link>
                     </Button>
 
                     <Button variant="destructive" @click="$emit('delete-task', task.id)" :aria-label="`Eliminar a tarefa ${task.title}`">

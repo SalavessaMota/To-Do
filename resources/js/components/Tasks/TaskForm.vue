@@ -11,15 +11,21 @@ import { Label } from '@/components/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { ToastAction } from '@/components/ui/toast';
 import { useToast } from '@/components/ui/toast/use-toast';
 import { formatDate, formatTime } from '@/lib/dates';
 import { PRIORITIES, PRIORITY_ORDER } from '@/lib/priority';
+import type { SharedData } from '@/types';
 import type { Task, TaskPriority } from '@/types/task';
-import { Link, router, useForm } from '@inertiajs/vue3';
+import { Link, router, useForm, usePage } from '@inertiajs/vue3';
+import LeaveConfirmDialog from '@/components/LeaveConfirmDialog.vue';
+import { useLeaveGuard } from '@/composables/useLeaveGuard';
 import { useUserToday } from '@/composables/useUserToday';
+import { clearTaskDrafts, draftKey, readDraft, removeDraft, writeDraft } from '@/lib/taskDraft';
 import { type DateValue, parseDate } from '@internationalized/date';
-import { CalendarIcon, X } from 'lucide-vue-next';
-import { computed, ref } from 'vue';
+import { useDebounceFn, useTextareaAutosize } from '@vueuse/core';
+import { CalendarIcon, LoaderCircle, X } from 'lucide-vue-next';
+import { computed, h, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 const props = defineProps<{
     task?: Task;
@@ -41,6 +47,129 @@ const form = useForm({
     priority: (props.task?.priority ?? 'medium') as TaskPriority,
     completed: props.task?.completed ?? false,
     attachments: [] as File[],
+});
+
+/**
+ * Rascunho: o que se escreve fica guardado no separador (sem os anexos) e é recuperado
+ * se a página for recarregada ou se se voltar a ela. Apaga-se ao guardar a tarefa e ao sair sem guardar.
+ */
+const userId = usePage<SharedData>().props.auth.user.id;
+const draftName = draftKey(userId, props.task?.id);
+const draftBasis = () => props.task?.updated_at ?? null;
+
+// Rascunhos deixados no separador por outra conta não ficam à espera
+clearTaskDrafts(userId);
+
+// Enquanto está a true nada é escrito: uma gravação atrasada não pode ressuscitar um rascunho acabado de apagar
+let draftLocked = false;
+let draftRestored = false;
+
+const savedDraft = readDraft(draftName);
+
+if (savedDraft && savedDraft.basis === draftBasis()) {
+    form.title = savedDraft.title;
+    form.notes = savedDraft.notes;
+    form.due_date = savedDraft.due_date;
+    form.start_time = savedDraft.start_time;
+    form.end_time = savedDraft.end_time;
+    form.priority = savedDraft.priority;
+    form.completed = savedDraft.completed;
+    draftRestored = true;
+} else if (savedDraft) {
+    // Escrito sobre uma versão anterior da tarefa: já não serve
+    removeDraft(draftName);
+}
+
+const saveDraft = useDebounceFn(() => {
+    if (draftLocked) return;
+
+    if (!form.isDirty) {
+        removeDraft(draftName);
+        return;
+    }
+
+    writeDraft(draftName, {
+        title: form.title,
+        notes: form.notes,
+        due_date: form.due_date,
+        start_time: form.start_time,
+        end_time: form.end_time,
+        priority: form.priority,
+        completed: form.completed,
+        basis: draftBasis(),
+    });
+}, 400);
+
+// Observa o estado e não os eventos dos campos: a data e os selects mudam sem evento "input"
+watch(() => [form.title, form.notes, form.due_date, form.start_time, form.end_time, form.priority, form.completed], saveDraft);
+
+function discardDraft() {
+    draftLocked = true;
+    removeDraft(draftName);
+}
+
+function resumeDrafts() {
+    nextTick(() => {
+        draftLocked = false;
+    });
+}
+
+/**
+ * Um rascunho recuperado enche o formulário com valores que não estão guardados. Diz-se isso
+ * num aviso, com um botão para voltar aos valores originais.
+ */
+function discardRestoredDraft() {
+    discardDraft();
+    form.reset();
+    form.clearErrors();
+    fileInputKey.value++;
+    resumeDrafts();
+}
+
+let restoredNotice: { dismiss: () => void } | null = null;
+
+onMounted(() => {
+    if (!draftRestored) return;
+
+    restoredNotice = toast({
+        title: 'Rascunho recuperado',
+        description: 'Recuperámos o que escreveu e não chegou a guardar.',
+        duration: 8000,
+        action: h(ToastAction, { altText: 'Descartar o rascunho recuperado', onClick: discardRestoredDraft }, () => 'Descartar'),
+    });
+});
+
+// O aviso não sobrevive ao formulário: fora dele, "Descartar" já não teria efeito
+onBeforeUnmount(() => restoredNotice?.dismiss());
+
+/**
+ * Aviso ao sair com alterações por guardar (também durante o envio, para não se perder um carregamento a meio).
+ * Ao confirmar a saída deixa de se escrever o rascunho, mas ele só é apagado quando a página muda mesmo:
+ * se a visita falhar (sem rede, por exemplo) continua tudo como estava.
+ */
+const { leaveDialogOpen, confirmLeave, cancelLeave } = useLeaveGuard(() => form.isDirty, {
+    onConfirm: () => {
+        draftLocked = true;
+    },
+    onLeft: () => {
+        // Fecha de novo as escritas: uma gravação atrasada não pode repor o rascunho depois de se sair
+        draftLocked = true;
+        removeDraft(draftName);
+    },
+    onFailed: () => {
+        draftLocked = false;
+        saveDraft();
+    },
+});
+
+/**
+ * As notas crescem com o texto. Vazias mantêm a altura mínima do componente, por isso em repouso nada muda.
+ */
+const notesField = ref<InstanceType<typeof Textarea> | null>(null);
+
+useTextareaAutosize({
+    element: computed(() => notesField.value?.$el as HTMLTextAreaElement | undefined),
+    input: computed(() => form.notes),
 });
 
 /**
@@ -118,8 +247,11 @@ function submit() {
             preserveScroll: true,
             onSuccess: () => {
                 toast({ title: 'Tarefa atualizada!', description: `A tarefa "${form.title}" foi editada.` });
+                restoredNotice?.dismiss();
+                discardDraft();
                 clearNewAttachments();
                 form.defaults();
+                resumeDrafts();
             },
         });
 
@@ -139,8 +271,12 @@ function submit() {
         preserveScroll: true,
         onSuccess: () => {
             toast({ title: 'Tarefa criada com sucesso!', description: `A tarefa "${form.title}" foi adicionada.` });
+            // O "Descartar" do aviso de rascunho recuperado já não pode apagar o que se escrever a seguir
+            restoredNotice?.dismiss();
+            discardDraft();
             form.reset();
             fileInputKey.value++;
+            resumeDrafts();
         },
     });
 }
@@ -158,7 +294,7 @@ function submit() {
         <!-- Notas -->
         <div class="grid gap-2">
             <Label for="notes">Notas</Label>
-            <Textarea id="notes" v-model="form.notes" placeholder="Notas (opcional)" rows="3" />
+            <Textarea ref="notesField" id="notes" v-model="form.notes" placeholder="Notas (opcional)" rows="3" />
             <InputError :message="form.errors.notes" />
         </div>
 
@@ -294,11 +430,16 @@ function submit() {
         <!-- Ações -->
         <div class="mt-4 flex gap-4">
             <Button variant="secondary" class="flex-1" as-child>
-                <Link :href="route('tasks.index')">Ir para as tarefas</Link>
+                <Link :href="route('tasks.index')" prefetch>Ir para as tarefas</Link>
             </Button>
             <Button type="submit" class="flex-1" :disabled="form.processing">
+                <!-- Só visível enquanto o pedido corre -->
+                <LoaderCircle v-if="form.processing" class="h-4 w-4 animate-spin" aria-hidden="true" />
                 {{ isEditing ? 'Atualizar Tarefa' : 'Guardar tarefa' }}
             </Button>
         </div>
     </form>
+
+    <!-- Só aparece ao tentar sair com alterações por guardar -->
+    <LeaveConfirmDialog v-model:open="leaveDialogOpen" @confirm="confirmLeave" @cancel="cancelLeave" />
 </template>

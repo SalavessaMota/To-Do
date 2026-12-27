@@ -19,7 +19,8 @@ const page = usePage<SharedData>();
                     as-child :is-active="item.href === page.url"
                     :tooltip="item.title"
                 >
-                    <Link :href="item.href">
+                    <!-- prefetch: a página começa a ser pedida ao passar o rato, para abrir mais depressa -->
+                    <Link :href="item.href" prefetch>
                         <component :is="item.icon" />
                         <span>{{ item.title }}</span>
                     </Link>

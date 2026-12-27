@@ -137,37 +137,49 @@ class TaskController extends Controller
     /**
      * Alterna o estado de conclusão de uma tarefa.
      */
-    public function toggle(Task $task): RedirectResponse
+    public function toggle(Request $request, Task $task): JsonResponse|RedirectResponse
     {
         $this->authorize('update', $task);
 
         $task->update(['completed' => ! $task->completed]);
 
-        return redirect()->back();
+        return $this->done($request);
     }
 
     /**
      * Envia uma tarefa para a reciclagem. Os anexos mantêm-se até à eliminação definitiva.
      */
-    public function destroy(Task $task): RedirectResponse
+    public function destroy(Request $request, Task $task): JsonResponse|RedirectResponse
     {
         $this->authorize('delete', $task);
 
         $task->delete();
 
-        return redirect()->back();
+        return $this->done($request);
     }
 
     /**
      * Recupera uma tarefa da reciclagem.
      */
-    public function restore(Task $task): RedirectResponse
+    public function restore(Request $request, Task $task): JsonResponse|RedirectResponse
     {
         $this->authorize('restore', $task);
 
         $task->restore();
 
-        return redirect()->back();
+        return $this->done($request);
+    }
+
+    /**
+     * Resposta das ações rápidas das listas (concluir, eliminar, recuperar). As listas pedem-nas em JSON
+     * e recarregam os dados a seguir: um pedido destes não pode ser cancelado por outra navegação, ao
+     * contrário de uma visita do Inertia. Os restantes pedidos voltam à página anterior.
+     */
+    private function done(Request $request): JsonResponse|RedirectResponse
+    {
+        return $request->wantsJson()
+            ? response()->json(['success' => true])
+            : redirect()->back();
     }
 
     /**

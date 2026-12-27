@@ -96,3 +96,130 @@ html {
         @apply bg-background text-foreground;
     }
 }
+
+/*
+|--------------------------------------------------------------------------
+| Foco
+|--------------------------------------------------------------------------
+| Anel de foco do teclado nas cores da aplicação para tudo o que não define o seu
+| (links simples, campos nativos). Os componentes que já têm anel próprio usam
+| "focus-visible:outline-none", que se sobrepõe a esta regra.
+*/
+@layer base {
+    :where(a, button, input, select, textarea, summary):focus-visible {
+        outline: 2px solid hsl(var(--ring));
+        outline-offset: 2px;
+    }
+}
+
+/*
+|--------------------------------------------------------------------------
+| Movimento
+|--------------------------------------------------------------------------
+| Só se anima "opacity" e "transform". Os keyframes têm apenas o bloco "from" e as animações
+| usam "backwards": o estado final é sempre o da folha de estilos, por isso em repouso nada
+| muda e, sem animações, o conteúdo aparece normalmente.
+*/
+@keyframes motion-rise {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+}
+
+@keyframes motion-pop {
+    from {
+        opacity: 0;
+        transform: scale(0.6);
+    }
+}
+
+/* Transição entre páginas: é a do próprio browser (View Transitions), ligada em app.ts. Aqui só se encurta. */
+::view-transition-old(root),
+::view-transition-new(root) {
+    animation-duration: 180ms;
+}
+
+/* Entrada de um bloco, e de vários em sequência (90 ms entre cada, com teto no quarto) */
+.motion-rise,
+.motion-stagger > * {
+    animation: motion-rise 260ms ease-out backwards;
+}
+
+.motion-stagger > :nth-of-type(2) {
+    animation-delay: 90ms;
+}
+
+.motion-stagger > :nth-of-type(3) {
+    animation-delay: 180ms;
+}
+
+.motion-stagger > :nth-of-type(n + 4),
+.motion-delay-3 {
+    animation-delay: 270ms;
+}
+
+.motion-delay-4 {
+    animation-delay: 360ms;
+}
+
+/* Ícone que muda de estado (tarefa concluída / por concluir) */
+.motion-pop-enter-active {
+    animation: motion-pop 200ms ease-out backwards;
+}
+
+/* Listas de tarefas: entrada, saída e reordenação (TransitionGroup "task-list") */
+
+/* Espaço entre linhas. Uma linha a sair não conta: se fosse a primeira, a seguinte ficava com a margem até ao fim e dava um salto. */
+.task-list > :not(.task-list-leave-active) ~ * {
+    margin-top: 0.5rem;
+}
+
+.task-list-enter-active {
+    animation: motion-rise 220ms ease-out backwards;
+}
+
+.task-list-leave-active {
+    /* Sai do fluxo para as linhas seguintes subirem já; right = padding direito da lista */
+    position: absolute;
+    left: 0;
+    right: 0.5rem;
+    transition: opacity 150ms ease-in;
+}
+
+.task-list-leave-to {
+    opacity: 0;
+}
+
+.task-list-move {
+    transition: transform 250ms ease-out;
+}
+
+/* Quem pede menos movimento não vê animações nem transições; os indicadores de carregamento continuam a rodar */
+@media (prefers-reduced-motion: reduce) {
+    *:not(.animate-spin),
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-delay: 0ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*) {
+        animation: none !important;
+    }
+}
+
+/* Na impressão nada começa invisível */
+@media print {
+    .motion-rise,
+    .motion-stagger > *,
+    .motion-pop-enter-active,
+    .task-list-enter-active {
+        animation: none !important;
+    }
+}

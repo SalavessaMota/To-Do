@@ -16,6 +16,7 @@ export interface Task {
     end_time: string | null;
     priority: TaskPriority;
     completed: boolean;
+    updated_at?: string;
     files_count?: number;
     files?: TaskFile[];
 }

@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import DeleteTaskDialog from '@/components/Tasks/DeleteTaskDialog.vue';
 import TaskListPanel from '@/components/Tasks/TaskListPanel.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -11,7 +10,7 @@ import { currentWeekDays, formatDate } from '@/lib/dates';
 import { PRIORITIES, PRIORITY_ORDER } from '@/lib/priority';
 import type { Task, TaskFilters } from '@/types/task';
 import { Head, Link, router } from '@inertiajs/vue3';
-import { ClipboardPen } from 'lucide-vue-next';
+import { ClipboardPen, LoaderCircle } from 'lucide-vue-next';
 import { computed, reactive, ref } from 'vue';
 
 const props = defineProps<{
@@ -34,7 +33,7 @@ const filters = reactive({
     due_date: props.filters.due_date ?? '',
 });
 
-const { toggleTask, showDeleteModal, deleting, openDeleteModal, cancelDelete, confirmDelete } = useTaskActions();
+const { toggleTask, deleteTask } = useTaskActions();
 
 /**
  * Submete os filtros via Inertia
@@ -115,7 +114,7 @@ function groupTitle(date: string): string {
             <div class="mx-auto my-5 flex flex-col justify-start sm:flex-row">
                 <h1 class="mr-3 text-3xl font-bold">As minhas tarefas</h1>
                 <Button as-child>
-                    <Link :href="route('tasks.create')"><ClipboardPen class="mr-2 h-4 w-4" aria-hidden="true" /> Nova Tarefa</Link>
+                    <Link :href="route('tasks.create')" prefetch><ClipboardPen class="mr-2 h-4 w-4" aria-hidden="true" /> Nova Tarefa</Link>
                 </Button>
             </div>
 
@@ -195,7 +194,7 @@ function groupTitle(date: string): string {
                 :is-today="group.date === today"
                 :tasks="group.tasks"
                 @toggle="toggleTask"
-                @delete="openDeleteModal"
+                @delete="deleteTask"
             />
 
             <!-- Estado vazio -->
@@ -208,10 +207,11 @@ function groupTitle(date: string): string {
 
             <!-- Mais tarefas -->
             <div v-if="hasMore" class="flex justify-center px-6 pb-10">
-                <Button variant="outline" :disabled="loadingMore" @click="loadMore">Carregar mais</Button>
+                <Button variant="outline" :disabled="loadingMore" @click="loadMore">
+                    <LoaderCircle v-if="loadingMore" class="h-4 w-4 animate-spin" aria-hidden="true" />
+                    Carregar mais
+                </Button>
             </div>
         </div>
-
-        <DeleteTaskDialog v-model:open="showDeleteModal" :deleting="deleting" @confirm="confirmDelete" @cancel="cancelDelete" />
     </AppLayout>
 </template>

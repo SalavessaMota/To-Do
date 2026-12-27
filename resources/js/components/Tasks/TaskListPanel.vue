@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { TASK_ROW_STATE } from '@/composables/useTaskActions';
 import type { Task } from '@/types/task';
-import { computed, ref } from 'vue';
+import { computed, inject, ref } from 'vue';
 import TaskItem from './TaskItem.vue';
 
 /**
@@ -17,11 +18,14 @@ const props = defineProps<{
     emptyMessage?: string;
 }>();
 
+// As tarefas a ser eliminadas saem logo da lista, sem esperar pelo servidor (ver useTaskActions)
+const deleting = inject(TASK_ROW_STATE, null)?.deleting;
+
 /**
  * Ordena as tarefas por data e hora
  */
 const sortedTasks = computed(() => {
-    return [...props.tasks].sort((a, b) => {
+    return props.tasks.filter((task) => !deleting?.has(task.id)).sort((a, b) => {
         // Se não tiver due_date, fica no fim
         if (!a.due_date) return 1;
         if (!b.due_date) return -1;
@@ -39,7 +43,7 @@ const sortedTasks = computed(() => {
     });
 });
 
-const hasNoTasks = computed(() => props.tasks.length === 0);
+const hasNoTasks = computed(() => sortedTasks.value.length === 0);
 
 /**
  * Eventos emitidos:
@@ -72,7 +76,9 @@ function toggle(id: number) {
              do conteúdo, por isso as linhas compridas saíam do painel e ficavam cortadas. -->
         <!-- relative: os textos só para leitores de ecrã (sr-only) ficam presos a esta caixa e não esticam a página -->
         <div class="relative max-h-[625px] overflow-y-auto dark:[color-scheme:dark]">
-            <div class="space-y-2 pr-2">
+            <!-- As linhas entram, saem e mudam de posição com animação (regras "task-list" em app.css).
+                 Sem "appear": ao abrir a página a lista aparece já no sítio, sem animação. -->
+            <TransitionGroup name="task-list" tag="div" class="task-list relative pr-2">
                 <TaskItem
                     v-for="task in sortedTasks"
                     :key="task.id"
@@ -82,7 +88,7 @@ function toggle(id: number) {
                     @toggle-complete="(id) => emit('toggle', id)"
                     @delete-task="(id) => emit('delete', id)"
                 />
-            </div>
+            </TransitionGroup>
         </div>
 
         <!-- Mensagem quando não há tarefas -->

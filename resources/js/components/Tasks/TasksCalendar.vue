@@ -12,6 +12,7 @@ import interactionPlugin, { type EventResizeDoneArg } from '@fullcalendar/intera
 import listPlugin from '@fullcalendar/list';
 import timeGridPlugin from '@fullcalendar/timegrid';
 import FullCalendar from '@fullcalendar/vue3';
+import { router } from '@inertiajs/vue3';
 import axios from 'axios';
 import { ref } from 'vue';
 
@@ -99,6 +100,9 @@ async function reschedule(info: EventDropArg | EventResizeDoneArg) {
         });
 
         toast({ title: 'Tarefa editada!', description: 'As alterações foram guardadas com sucesso.' });
+
+        // As páginas pedidas em antecipação (prefetch) deixaram de estar atualizadas
+        router.flushAll();
 
         // Volta a pedir os eventos para o calendário mostrar exatamente o que ficou guardado
         info.view.calendar.refetchEvents();
@@ -254,6 +258,19 @@ const calendarOptions: CalendarOptions = {
 
 .fc .fc-button:hover {
     background-color: #334155;
+}
+
+/* Foco do teclado nas cores da aplicação, em vez do brilho azul de origem do FullCalendar */
+.fc .fc-button:focus,
+.fc .fc-button-primary:focus,
+.fc .fc-button-primary:not(:disabled):active:focus,
+.fc .fc-button-primary:not(:disabled).fc-button-active:focus {
+    box-shadow: none;
+}
+
+.fc .fc-button:focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
 }
 
 .fc-timegrid-slot-minor {
