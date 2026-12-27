@@ -34,6 +34,7 @@ const filters = reactive({
     due_date: props.filters.due_date ?? '',
     // O select trabalha com texto: 'all' ou o id da etiqueta
     tag: props.filters.tag ? String(props.filters.tag) : 'all',
+    q: props.filters.q ?? '',
 });
 
 // Sem etiqueta escolhida o campo vai vazio, para o servidor o ler como "todas"
@@ -45,6 +46,12 @@ const { toggleTask, deleteTask } = useTaskActions();
  * Submete os filtros via Inertia
  */
 function applyFilters() {
+    // Uma pesquisa nova procura em todos os dias: a lista abre no dia de hoje e, com essa data, a pesquisa
+    // só encontraria tarefas de hoje. Depois disso pode voltar a escolher-se um dia para a afinar.
+    if (filters.q.trim() !== '' && filters.q.trim() !== props.filters.q) {
+        filters.due_date = '';
+    }
+
     router.get(route('tasks.index'), { ...filters, tag: tagParam(filters.tag) }, { preserveState: true, preserveScroll: true });
 }
 
@@ -53,6 +60,7 @@ function resetFilters() {
     filters.priority = 'all';
     filters.due_date = '';
     filters.tag = 'all';
+    filters.q = '';
     applyFilters();
 }
 
@@ -75,6 +83,7 @@ function loadMore() {
             priority: props.filters.priority,
             due_date: props.filters.due_date ?? '',
             tag: tagParam(props.filters.tag),
+            q: props.filters.q,
             limit: props.limit + props.pageSize,
         },
         {
@@ -127,7 +136,13 @@ function groupTitle(date: string): string {
             </div>
 
             <!-- Filtros -->
-            <form @submit.prevent="applyFilters" class="mb-6 mt-3 flex flex-col gap-4 sm:flex-row">
+            <form @submit.prevent="applyFilters" class="mb-6 mt-3 flex flex-col gap-4 sm:flex-row sm:flex-wrap">
+                <div class="flex flex-col">
+                    <label for="filter-q" class="mb-1 text-sm font-medium text-gray-700 dark:text-gray-300">Pesquisar</label>
+                    <!-- type="search": Enter aplica os filtros e o campo traz o seu próprio botão de limpar -->
+                    <Input id="filter-q" type="search" v-model="filters.q" maxlength="100" placeholder="Título ou notas" class="w-full sm:w-[220px]" />
+                </div>
+
                 <div class="flex flex-col">
                     <label for="filter-state" class="mb-1 text-sm font-medium text-gray-700 dark:text-gray-300">Estado</label>
                     <Select v-model="filters.state">
@@ -221,7 +236,8 @@ function groupTitle(date: string): string {
 
             <!-- Estado vazio -->
             <div v-if="tasks.length === 0" class="px-6 py-10 text-center text-gray-500">
-                <p>Não há tarefas para os filtros escolhidos.</p>
+                <p v-if="props.filters.q">Não foram encontradas tarefas com "{{ props.filters.q }}".</p>
+                <p v-else>Não há tarefas para os filtros escolhidos.</p>
                 <Button class="mt-4" as-child>
                     <Link :href="route('tasks.create')">Criar uma tarefa</Link>
                 </Button>

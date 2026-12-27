@@ -51,4 +51,6 @@ export interface TaskFilters {
     priority: 'all' | TaskPriority;
     due_date: string | null;
     tag: number | null;
+    /** Texto pesquisado no título e nas notas; vazio se não há pesquisa */
+    q: string;
 }

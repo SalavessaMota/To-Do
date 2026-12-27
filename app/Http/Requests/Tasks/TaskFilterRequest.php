@@ -12,7 +12,7 @@ class TaskFilterRequest extends FormRequest
 
     public const MAX_LIMIT = 1000;
 
-    private const KEYS = ['state', 'priority', 'due_date', 'tag'];
+    private const KEYS = ['state', 'priority', 'due_date', 'tag', 'q'];
 
     public function authorize(): bool
     {
@@ -29,6 +29,7 @@ class TaskFilterRequest extends FormRequest
             'priority' => ['nullable', Rule::in(['all', ...Task::PRIORITIES])],
             'due_date' => ['nullable', 'date_format:Y-m-d'],
             'tag' => ['nullable', 'integer'],
+            'q' => ['nullable', 'string', 'max:100'],
             'limit' => ['nullable', 'integer', 'min:1', 'max:'.self::MAX_LIMIT],
         ];
     }
@@ -57,7 +58,7 @@ class TaskFilterRequest extends FormRequest
     /**
      * Filtros normalizados. Sem nenhum filtro no pedido, mostra as tarefas de hoje.
      *
-     * @return array{state: string, priority: string, due_date: ?string, tag: ?int}
+     * @return array{state: string, priority: string, due_date: ?string, tag: ?int, q: string}
      */
     public function filters(): array
     {
@@ -70,6 +71,7 @@ class TaskFilterRequest extends FormRequest
                 ? ($validated['due_date'] ?? null)
                 : $this->user()->today(),
             'tag' => $this->knownTag($validated['tag'] ?? null),
+            'q' => trim((string) ($validated['q'] ?? '')),
         ];
     }
 }

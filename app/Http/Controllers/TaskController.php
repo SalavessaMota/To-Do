@@ -10,6 +10,7 @@ use App\Http\Requests\Tasks\UpdateTaskRequest;
 use App\Models\Subtask;
 use App\Models\Task;
 use App\Models\TaskFile;
+use App\Support\TaskSearch;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -30,20 +31,25 @@ class TaskController extends Controller
         $filters = $request->filters();
         $limit = $request->limit();
 
-        // Pede-se uma tarefa a mais do que o limite só para saber se ainda há mais por mostrar
-        $tasks = $request->user()->tasks()
+        $query = $request->user()->tasks()
             ->when($filters['state'] !== 'all', fn ($query) => $query->where('completed', $filters['state'] === 'completed'))
             ->when($filters['priority'] !== 'all', fn ($query) => $query->where('priority', $filters['priority']))
             ->when($filters['due_date'], fn ($query, $date) => $query->dueOn($date))
             ->when($filters['tag'], fn ($query, $tag) => $query->whereHas('tags', fn ($tags) => $tags->whereKey($tag)))
-            ->with(['tags', 'subtasks'])
-            ->withCount('files')
             ->orderByRaw('due_date is null')
             ->orderBy('due_date')
             ->orderBy('start_time')
-            ->orderBy('id')
-            ->limit($limit + 1)
-            ->get();
+            ->orderBy('id');
+
+        // Pede-se uma tarefa a mais do que o limite só para saber se ainda há mais por mostrar
+        $terms = TaskSearch::terms($filters['q']);
+
+        if ($terms !== []) {
+            // O texto está cifrado: a pesquisa escolhe os ids em PHP e a consulta fica só com esses
+            $query->whereKey(TaskSearch::matchingIds($query, $terms, $limit + 1));
+        }
+
+        $tasks = $query->with(['tags', 'subtasks'])->withCount('files')->limit($limit + 1)->get();
 
         return Inertia::render('Tasks/Index', [
             'tasks' => $tasks->take($limit)->values(),
