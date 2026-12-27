@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import TagChip from '@/components/Tasks/TagChip.vue';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { formatDate, formatTimeRange } from '@/lib/dates';
@@ -49,6 +50,11 @@ const timeRange = computed(() => formatTimeRange(props.task.start_time, props.ta
                     <span :class="{ 'text-green-500': task.completed, 'text-gray-500': !task.completed }">
                         {{ task.completed ? 'Concluída' : 'Pendente' }}
                     </span>
+                </p>
+
+                <p v-if="task.tags && task.tags.length" class="mt-2 flex flex-wrap items-center gap-1 text-gray-500">
+                    <strong class="mr-2">Etiquetas:</strong>
+                    <TagChip v-for="tag in task.tags" :key="tag.id" :tag="tag" />
                 </p>
 
                 <!-- Lista de anexos -->

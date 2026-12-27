@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Prunable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
@@ -41,6 +42,7 @@ class Task extends Model
         static::forceDeleted(function (Task $task): void {
             // Não depende do "cascade" da base de dados para limpar os registos
             $task->files()->toBase()->delete();
+            $task->tags()->detach();
 
             TaskFile::deleteFromDisk($task->filePathsToDelete);
             $task->filePathsToDelete = [];
@@ -116,6 +118,14 @@ class Task extends Model
     public function files(): HasMany
     {
         return $this->hasMany(TaskFile::class);
+    }
+
+    /**
+     * Etiquetas da tarefa, por ordem alfabética.
+     */
+    public function tags(): BelongsToMany
+    {
+        return $this->belongsToMany(Tag::class)->orderBy('name');
     }
 
     public function scopeDueOn(Builder $query, string $date): void

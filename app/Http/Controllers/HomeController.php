@@ -46,9 +46,9 @@ class HomeController extends Controller
         }
 
         return Inertia::render('Dashboard', [
-            'todayTasks' => $user->tasks()->dueOn($today)->withCount('files')->get(),
-            'uncompletedPastTasks' => $user->tasks()->overdue($today)->withCount('files')->get(),
-            'futureTasks' => $user->tasks()->upcoming($today)->withCount('files')->get(),
+            'todayTasks' => $user->tasks()->dueOn($today)->with('tags')->withCount('files')->get(),
+            'uncompletedPastTasks' => $user->tasks()->overdue($today)->with('tags')->withCount('files')->get(),
+            'futureTasks' => $user->tasks()->upcoming($today)->with('tags')->withCount('files')->get(),
             'chartData' => array_values($chart),
             // Última cidade e interesses usados, para o formulário de sugestões vir preenchido
             'suggestionDefaults' => [

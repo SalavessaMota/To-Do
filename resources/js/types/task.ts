@@ -1,5 +1,15 @@
 export type TaskPriority = 'high' | 'medium' | 'low';
 
+export type TagColor = 'gray' | 'red' | 'orange' | 'amber' | 'green' | 'teal' | 'blue' | 'indigo' | 'purple' | 'pink';
+
+export interface Tag {
+    id: number;
+    name: string;
+    color: TagColor;
+    /** Só na página de gestão das etiquetas */
+    tasks_count?: number;
+}
+
 export interface TaskFile {
     id: number;
     filename: string;
@@ -19,10 +29,12 @@ export interface Task {
     updated_at?: string;
     files_count?: number;
     files?: TaskFile[];
+    tags?: Tag[];
 }
 
 export interface TaskFilters {
     state: 'all' | 'pending' | 'completed';
     priority: 'all' | TaskPriority;
     due_date: string | null;
+    tag: number | null;
 }

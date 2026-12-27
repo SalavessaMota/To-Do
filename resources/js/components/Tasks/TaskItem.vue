@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import TagChip from '@/components/Tasks/TagChip.vue';
 import { Button } from '@/components/ui/button';
 import { formatDate, formatDuration, formatTimeRange } from '@/lib/dates';
 import { priorityOf } from '@/lib/priority';
@@ -91,7 +92,8 @@ function toggleComplete() {
                     <!-- Título com possível ícone de anexo e risco se concluída -->
                     <!-- Em painéis estreitos o título muda de linha (com hifenização) e a data/hora passa para baixo,
                          em vez de empurrarem os botões para fora. Quando tudo cabe, fica numa só linha como sempre. -->
-                    <span class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 font-medium" :class="{ 'text-gray-400 line-through': completed }">
+                    <!-- O risco vai no título e na data, não no conjunto: assim não atravessa as etiquetas -->
+                    <span class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 font-medium" :class="{ 'text-gray-400': completed }">
                         <span class="flex min-w-0 items-start gap-1">
                             <!-- O clipe acompanha a primeira linha do título -->
                             <span v-if="(task.files_count ?? 0) > 0" class="mx-2 mt-1 shrink-0" title="Tem anexos">
@@ -100,14 +102,24 @@ function toggleComplete() {
                             </span>
 
                             <!-- Título principal -->
-                            <span class="min-w-0 hyphens-auto break-words">{{ task.title }}</span>
+                            <span class="min-w-0 hyphens-auto break-words" :class="{ 'line-through': completed }">{{ task.title }}</span>
                         </span>
 
                         <!-- Data e hora, se existirem; cada uma fica inteira, mas podem separar-se em duas linhas -->
-                        <small v-if="task.due_date || timeRange" class="flex flex-wrap gap-x-1 text-xs text-gray-500 dark:text-gray-400">
+                        <small
+                            v-if="task.due_date || timeRange"
+                            class="flex flex-wrap gap-x-1 text-xs text-gray-500 dark:text-gray-400"
+                            :class="{ 'line-through decoration-gray-400': completed }"
+                        >
                             <span v-if="task.due_date" class="whitespace-nowrap">{{ formatDate(task.due_date, 'short') }}</span>
                             <span v-if="timeRange" class="whitespace-nowrap">{{ timeRange }}</span>
                         </small>
+
+                        <!-- Etiquetas, se a tarefa as tiver -->
+                        <span v-if="task.tags && task.tags.length" class="flex min-w-0 flex-wrap gap-1">
+                            <span class="sr-only">Etiquetas:</span>
+                            <TagChip v-for="tag in task.tags" :key="tag.id" :tag="tag" />
+                        </span>
                     </span>
 
                     <!-- Botão de marcar como concluída: o rótulo é fixo e o estado vem de aria-pressed -->

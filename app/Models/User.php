@@ -63,6 +63,7 @@ class User extends Authenticatable implements MustVerifyEmail
         // O "cascade" da base de dados não dispara eventos, por isso os ficheiros ficariam no disco.
         static::deleting(function (User $user): void {
             $user->tasks()->withTrashed()->lazyById()->each->forceDelete();
+            $user->tags()->delete();
         });
     }
 
@@ -80,6 +81,11 @@ class User extends Authenticatable implements MustVerifyEmail
     public function tasks(): HasMany
     {
         return $this->hasMany(Task::class);
+    }
+
+    public function tags(): HasMany
+    {
+        return $this->hasMany(Tag::class);
     }
 
     /**

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Tasks;
 
+use App\Models\Tag;
 use App\Models\Task;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
@@ -63,11 +64,20 @@ abstract class TaskRequest extends FormRequest
      */
     protected function detailRules(): array
     {
+        $tags = $this->input('tags');
+
+        // Com etiquetas a mais o pedido já é recusado; não se verifica cada uma na base de dados
+        $tagRules = is_array($tags) && count($tags) > Tag::MAX_PER_TASK
+            ? []
+            : ['tags.*' => ['integer', 'distinct', Rule::exists('tags', 'id')->where('user_id', $this->user()->id)]];
+
         return [
+            ...$tagRules,
             'title' => ['required', 'string', 'max:255'],
             // As notas são cifradas; 5000 caracteres cabem com folga numa coluna TEXT do MySQL
             'notes' => ['nullable', 'string', 'max:5000'],
             'priority' => ['required', Rule::in(Task::PRIORITIES)],
+            'tags' => ['nullable', 'array', 'max:'.Tag::MAX_PER_TASK],
             'attachments' => ['nullable', 'array', 'max:10'],
             'attachments.*' => ['file', 'mimes:'.implode(',', self::ATTACHMENT_EXTENSIONS), 'max:10240'],
         ];
@@ -97,6 +107,9 @@ abstract class TaskRequest extends FormRequest
             'due_date.after_or_equal' => 'A data para realização deve ser hoje ou no futuro.',
             'start_time.date_format' => 'A hora de início deve ter o formato HH:MM.',
             'end_time.date_format' => 'A hora de término deve ter o formato HH:MM.',
+            'tags.max' => 'Uma tarefa pode ter no máximo :max etiquetas.',
+            'tags.*.exists' => 'Escolha uma das suas etiquetas.',
+            'tags.*.integer' => 'Escolha uma das suas etiquetas.',
             'attachments.max' => 'Pode anexar no máximo :max ficheiros de cada vez.',
             'attachments.*.max' => 'Cada anexo pode ter no máximo 10 MB.',
         ];
@@ -116,6 +129,7 @@ abstract class TaskRequest extends FormRequest
             'priority' => 'prioridade',
             'completed' => 'estado',
             'attachments' => 'anexos',
+            'tags' => 'etiquetas',
         ];
     }
 }

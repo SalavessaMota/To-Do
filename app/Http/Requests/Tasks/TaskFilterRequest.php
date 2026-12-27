@@ -12,7 +12,7 @@ class TaskFilterRequest extends FormRequest
 
     public const MAX_LIMIT = 1000;
 
-    private const KEYS = ['state', 'priority', 'due_date'];
+    private const KEYS = ['state', 'priority', 'due_date', 'tag'];
 
     public function authorize(): bool
     {
@@ -28,6 +28,7 @@ class TaskFilterRequest extends FormRequest
             'state' => ['nullable', Rule::in(['all', 'pending', 'completed'])],
             'priority' => ['nullable', Rule::in(['all', ...Task::PRIORITIES])],
             'due_date' => ['nullable', 'date_format:Y-m-d'],
+            'tag' => ['nullable', 'integer'],
             'limit' => ['nullable', 'integer', 'min:1', 'max:'.self::MAX_LIMIT],
         ];
     }
@@ -41,9 +42,22 @@ class TaskFilterRequest extends FormRequest
     }
 
     /**
+     * Uma etiqueta que não é do utilizador ou que já foi apagada (um endereço guardado, outro separador)
+     * conta como "sem filtro", em vez de recusar o pedido.
+     */
+    private function knownTag(mixed $tag): ?int
+    {
+        if ($tag === null || $tag === '') {
+            return null;
+        }
+
+        return $this->user()->tags()->whereKey((int) $tag)->exists() ? (int) $tag : null;
+    }
+
+    /**
      * Filtros normalizados. Sem nenhum filtro no pedido, mostra as tarefas de hoje.
      *
-     * @return array{state: string, priority: string, due_date: ?string}
+     * @return array{state: string, priority: string, due_date: ?string, tag: ?int}
      */
     public function filters(): array
     {
@@ -55,6 +69,7 @@ class TaskFilterRequest extends FormRequest
             'due_date' => $this->hasAny(self::KEYS)
                 ? ($validated['due_date'] ?? null)
                 : $this->user()->today(),
+            'tag' => $this->knownTag($validated['tag'] ?? null),
         ];
     }
 }

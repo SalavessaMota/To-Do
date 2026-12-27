@@ -16,7 +16,7 @@ import { useToast } from '@/components/ui/toast/use-toast';
 import { formatDate, formatTime } from '@/lib/dates';
 import { PRIORITIES, PRIORITY_ORDER } from '@/lib/priority';
 import type { SharedData } from '@/types';
-import type { Task, TaskPriority } from '@/types/task';
+import type { Tag, Task, TaskPriority } from '@/types/task';
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import LeaveConfirmDialog from '@/components/LeaveConfirmDialog.vue';
 import { useLeaveGuard } from '@/composables/useLeaveGuard';
@@ -24,11 +24,14 @@ import { useUserToday } from '@/composables/useUserToday';
 import { clearTaskDrafts, draftKey, readDraft, removeDraft, writeDraft } from '@/lib/taskDraft';
 import { type DateValue, parseDate } from '@internationalized/date';
 import { useDebounceFn, useTextareaAutosize } from '@vueuse/core';
-import { CalendarIcon, LoaderCircle, X } from 'lucide-vue-next';
+import { tagStyle } from '@/lib/tags';
+import { CalendarIcon, Check, LoaderCircle, X } from 'lucide-vue-next';
 import { computed, h, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 const props = defineProps<{
     task?: Task;
+    /** Etiquetas do utilizador, para escolher as da tarefa */
+    tags?: Tag[];
 }>();
 
 const { toast } = useToast();
@@ -46,7 +49,37 @@ const form = useForm({
     end_time: formatTime(props.task?.end_time),
     priority: (props.task?.priority ?? 'medium') as TaskPriority,
     completed: props.task?.completed ?? false,
+    // Pela ordem em que as etiquetas aparecem no formulário (a mesma que toggleTag mantém)
+    tags: (props.tags ?? []).map((tag) => tag.id).filter((id) => (props.task?.tags ?? []).some((tag) => tag.id === id)),
     attachments: [] as File[],
+});
+
+/**
+ * Etiquetas: cada uma é um botão que liga e desliga
+ */
+const availableTags = computed(() => props.tags ?? []);
+
+// Os erros chegam como "tags" ou "tags.0", "tags.1", ...: mostra-se o primeiro
+const tagErrors = computed(
+    () =>
+        Object.entries(form.errors as Record<string, string>).find(([key]) => key === 'tags' || key.startsWith('tags.'))?.[1],
+);
+
+// A lista segue sempre a ordem das etiquetas disponíveis: desligar e voltar a ligar uma etiqueta
+// deixa o formulário igual ao que estava, sem contar como alteração
+function toggleTag(id: number) {
+    const chosen = form.tags.includes(id) ? form.tags.filter((tagId) => tagId !== id) : [...form.tags, id];
+
+    form.tags = availableTags.value.map((tag) => tag.id).filter((tagId) => chosen.includes(tagId));
+}
+
+// Uma etiqueta apagada noutro separador deixa de poder ser escolhida, e também de ser enviada
+watch(availableTags, (tags) => {
+    const known = form.tags.filter((id) => tags.some((tag) => tag.id === id));
+
+    if (known.length !== form.tags.length) {
+        form.tags = known;
+    }
 });
 
 /**
@@ -74,6 +107,8 @@ if (savedDraft && savedDraft.basis === draftBasis()) {
     form.end_time = savedDraft.end_time;
     form.priority = savedDraft.priority;
     form.completed = savedDraft.completed;
+    // Rascunhos antigos não têm etiquetas; as que entretanto foram apagadas ficam de fora
+    form.tags = (savedDraft.tags ?? []).filter((id) => (props.tags ?? []).some((tag) => tag.id === id));
     draftRestored = true;
 } else if (savedDraft) {
     // Escrito sobre uma versão anterior da tarefa: já não serve
@@ -96,12 +131,13 @@ const saveDraft = useDebounceFn(() => {
         end_time: form.end_time,
         priority: form.priority,
         completed: form.completed,
+        tags: form.tags,
         basis: draftBasis(),
     });
 }, 400);
 
 // Observa o estado e não os eventos dos campos: a data e os selects mudam sem evento "input"
-watch(() => [form.title, form.notes, form.due_date, form.start_time, form.end_time, form.priority, form.completed], saveDraft);
+watch(() => [form.title, form.notes, form.due_date, form.start_time, form.end_time, form.priority, form.completed, form.tags], saveDraft);
 
 function discardDraft() {
     draftLocked = true;
@@ -265,6 +301,7 @@ function submit() {
         start_time: data.start_time,
         end_time: data.end_time,
         priority: data.priority,
+        tags: data.tags,
         attachments: data.attachments,
     })).post(route('tasks.store'), {
         forceFormData: true,
@@ -384,6 +421,33 @@ function submit() {
                 </SelectContent>
             </Select>
             <InputError :message="form.errors.priority" />
+        </div>
+
+        <!-- Etiquetas -->
+        <div class="grid gap-2">
+            <p id="tags_label" class="text-sm font-medium leading-none">Etiquetas</p>
+            <div v-if="availableTags.length > 0" class="flex flex-wrap gap-2" role="group" aria-labelledby="tags_label">
+                <!-- A escolha não depende só da cor: há o visto e aria-pressed -->
+                <button
+                    v-for="tag in availableTags"
+                    :key="tag.id"
+                    type="button"
+                    class="inline-flex max-w-full items-center gap-1 rounded-full border px-3 py-1 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                    :class="form.tags.includes(tag.id) ? [tagStyle(tag.color).chip, 'border-transparent'] : 'border-input text-muted-foreground hover:bg-accent'"
+                    :aria-pressed="form.tags.includes(tag.id)"
+                    @click="toggleTag(tag.id)"
+                >
+                    <Check v-if="form.tags.includes(tag.id)" class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span class="truncate">{{ tag.name }}</span>
+                </button>
+            </div>
+            <p class="text-sm text-muted-foreground">
+                <template v-if="availableTags.length === 0">Ainda não tem etiquetas. </template>
+                <Link :href="route('tags.index')" class="underline underline-offset-4 hover:text-foreground">
+                    {{ availableTags.length === 0 ? 'Criar etiquetas' : 'Gerir etiquetas' }}
+                </Link>
+            </p>
+            <InputError :message="tagErrors" />
         </div>
 
         <!-- Estado (só na edição) -->

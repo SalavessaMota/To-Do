@@ -13,6 +13,8 @@ export interface TaskDraft {
     end_time: string;
     priority: TaskPriority;
     completed: boolean;
+    /** Ids das etiquetas escolhidas (os rascunhos mais antigos não o têm) */
+    tags?: number[];
     /** updated_at da tarefa quando o rascunho foi escrito; null ao criar. Um rascunho de uma versão antiga é ignorado. */
     basis: string | null;
 }

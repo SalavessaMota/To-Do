@@ -8,7 +8,7 @@ import AppLayout from '@/layouts/AppLayout.vue';
 import { useUserToday } from '@/composables/useUserToday';
 import { currentWeekDays, formatDate } from '@/lib/dates';
 import { PRIORITIES, PRIORITY_ORDER } from '@/lib/priority';
-import type { Task, TaskFilters } from '@/types/task';
+import type { Tag, Task, TaskFilters } from '@/types/task';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { ClipboardPen, LoaderCircle } from 'lucide-vue-next';
 import { computed, reactive, ref } from 'vue';
@@ -16,6 +16,7 @@ import { computed, reactive, ref } from 'vue';
 const props = defineProps<{
     tasks: Task[];
     filters: TaskFilters;
+    tags: Tag[];
     limit: number;
     hasMore: boolean;
     pageSize: number;
@@ -31,7 +32,12 @@ const filters = reactive({
     state: props.filters.state ?? 'all',
     priority: props.filters.priority ?? 'all',
     due_date: props.filters.due_date ?? '',
+    // O select trabalha com texto: 'all' ou o id da etiqueta
+    tag: props.filters.tag ? String(props.filters.tag) : 'all',
 });
+
+// Sem etiqueta escolhida o campo vai vazio, para o servidor o ler como "todas"
+const tagParam = (tag: string | number | null) => (tag && tag !== 'all' ? tag : '');
 
 const { toggleTask, deleteTask } = useTaskActions();
 
@@ -39,13 +45,14 @@ const { toggleTask, deleteTask } = useTaskActions();
  * Submete os filtros via Inertia
  */
 function applyFilters() {
-    router.get(route('tasks.index'), { ...filters }, { preserveState: true, preserveScroll: true });
+    router.get(route('tasks.index'), { ...filters, tag: tagParam(filters.tag) }, { preserveState: true, preserveScroll: true });
 }
 
 function resetFilters() {
     filters.state = 'all';
     filters.priority = 'all';
     filters.due_date = '';
+    filters.tag = 'all';
     applyFilters();
 }
 
@@ -67,6 +74,7 @@ function loadMore() {
             state: props.filters.state,
             priority: props.filters.priority,
             due_date: props.filters.due_date ?? '',
+            tag: tagParam(props.filters.tag),
             limit: props.limit + props.pageSize,
         },
         {
@@ -152,6 +160,20 @@ function groupTitle(date: string): string {
                 <div class="flex flex-col">
                     <label for="filter-due-date" class="mb-1 text-sm font-medium text-gray-700 dark:text-gray-300">Data de Vencimento</label>
                     <Input id="filter-due-date" type="date" v-model="filters.due_date" class="w-[180px] border p-2 dark:bg-black dark:text-white" />
+                </div>
+
+                <!-- Só aparece a quem já criou etiquetas -->
+                <div v-if="tags.length > 0" class="flex flex-col">
+                    <label for="filter-tag" class="mb-1 text-sm font-medium text-gray-700 dark:text-gray-300">Etiqueta</label>
+                    <Select v-model="filters.tag">
+                        <SelectTrigger id="filter-tag" class="w-[180px]"><SelectValue placeholder="Todas as etiquetas" /></SelectTrigger>
+                        <SelectContent>
+                            <SelectGroup>
+                                <SelectItem value="all">Todas</SelectItem>
+                                <SelectItem v-for="tag in tags" :key="tag.id" :value="String(tag.id)">{{ tag.name }}</SelectItem>
+                            </SelectGroup>
+                        </SelectContent>
+                    </Select>
                 </div>
 
                 <div class="flex flex-col justify-between gap-3 sm:flex-row">

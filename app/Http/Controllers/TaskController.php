@@ -9,6 +9,7 @@ use App\Http\Requests\Tasks\TaskFilterRequest;
 use App\Http\Requests\Tasks\UpdateTaskRequest;
 use App\Models\Task;
 use App\Models\TaskFile;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -32,6 +33,8 @@ class TaskController extends Controller
             ->when($filters['state'] !== 'all', fn ($query) => $query->where('completed', $filters['state'] === 'completed'))
             ->when($filters['priority'] !== 'all', fn ($query) => $query->where('priority', $filters['priority']))
             ->when($filters['due_date'], fn ($query, $date) => $query->dueOn($date))
+            ->when($filters['tag'], fn ($query, $tag) => $query->whereHas('tags', fn ($tags) => $tags->whereKey($tag)))
+            ->with('tags')
             ->withCount('files')
             ->orderByRaw('due_date is null')
             ->orderBy('due_date')
@@ -43,6 +46,7 @@ class TaskController extends Controller
         return Inertia::render('Tasks/Index', [
             'tasks' => $tasks->take($limit)->values(),
             'filters' => $filters,
+            'tags' => $this->userTags($request),
             'limit' => $limit,
             // No limite máximo deixa de se oferecer "Carregar mais": o pedido seguinte seria recusado
             'hasMore' => $tasks->count() > $limit && $limit < TaskFilterRequest::MAX_LIMIT,
@@ -79,9 +83,11 @@ class TaskController extends Controller
     /**
      * Formulário de criação de nova tarefa.
      */
-    public function create(): Response
+    public function create(Request $request): Response
     {
-        return Inertia::render('Tasks/Create');
+        return Inertia::render('Tasks/Create', [
+            'tags' => $this->userTags($request),
+        ]);
     }
 
     /**
@@ -89,7 +95,9 @@ class TaskController extends Controller
      */
     public function store(StoreTaskRequest $request): RedirectResponse
     {
-        $task = $request->user()->tasks()->create($request->safe()->except('attachments'));
+        $task = $request->user()->tasks()->create($request->safe()->except(['attachments', 'tags']));
+
+        $task->tags()->sync($request->validated('tags') ?? []);
 
         $this->storeAttachments($request, $task);
 
@@ -104,19 +112,20 @@ class TaskController extends Controller
         $this->authorize('view', $task);
 
         return Inertia::render('Tasks/Show', [
-            'task' => $task->load('files'),
+            'task' => $task->load(['files', 'tags']),
         ]);
     }
 
     /**
      * Formulário de edição de uma tarefa.
      */
-    public function edit(Task $task): Response
+    public function edit(Request $request, Task $task): Response
     {
         $this->authorize('update', $task);
 
         return Inertia::render('Tasks/Edit', [
-            'task' => $task->load('files'),
+            'task' => $task->load(['files', 'tags']),
+            'tags' => $this->userTags($request),
         ]);
     }
 
@@ -127,7 +136,15 @@ class TaskController extends Controller
     {
         $this->authorize('update', $task);
 
-        $task->update($request->safe()->except('attachments'));
+        $task->update($request->safe()->except(['attachments', 'tags']));
+
+        // Um formulário com ficheiros não consegue enviar uma lista vazia: sem o campo, a tarefa fica sem etiquetas
+        $changes = $task->tags()->sync($request->validated('tags') ?? []);
+
+        // Mudar só as etiquetas também conta como alteração da tarefa: um rascunho antigo deixa de servir
+        if ($changes['attached'] !== [] || $changes['detached'] !== []) {
+            $task->touch();
+        }
 
         $this->storeAttachments($request, $task);
 
@@ -222,6 +239,14 @@ class TaskController extends Controller
         ]);
 
         return response()->json(['success' => true]);
+    }
+
+    /**
+     * Etiquetas do utilizador, para os formulários e para o filtro da lista.
+     */
+    private function userTags(Request $request): Collection
+    {
+        return $request->user()->tags()->orderBy('name')->get();
     }
 
     private function storeAttachments(Request $request, Task $task): void
