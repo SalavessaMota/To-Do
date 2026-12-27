@@ -2,7 +2,7 @@
 /**
  * Importa o composable responsável pela aparência (tema claro/escuro)
  */
-import { useAppearance } from '@/composables/useAppearance'
+import { type Appearance, useAppearance } from '@/composables/useAppearance'
 import { Moon, Sun } from 'lucide-vue-next'
 
 /**
@@ -13,7 +13,7 @@ const { appearance, updateAppearance } = useAppearance()
 /**
  * Lista de opções de tema disponíveis
  */
-const tabs = [
+const tabs: { value: Appearance; Icon: typeof Sun; label: string }[] = [
     { value: 'light', Icon: Sun, label: 'Claro' },
     { value: 'dark', Icon: Moon, label: 'Escuro' }
 ]
