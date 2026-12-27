@@ -207,7 +207,8 @@ const stats = computed(() => [
             <!-- Painéis de tarefas -->
             <!-- min-w-0: sem isto as colunas da grelha crescem com o conteúdo e a página ganha scroll horizontal -->
             <!-- motion-stagger: ao abrir a página os três painéis entram em sequência; o gráfico e as sugestões vêm a seguir -->
-            <div class="motion-stagger grid items-start gap-4 xl:grid-cols-3">
+            <!-- Os cartões de cada linha têm a mesma altura: o fundo fica alinhado -->
+            <div class="motion-stagger grid gap-4 xl:grid-cols-3">
                 <div class="min-w-0">
                     <TaskListPanel
                         title="Para hoje"
@@ -257,7 +258,7 @@ const stats = computed(() => [
                 </div>
             </div>
 
-            <div class="grid items-start gap-4 lg:grid-cols-5">
+            <div class="grid gap-4 lg:grid-cols-5">
                 <!-- Gráfico de tarefas da semana -->
                 <section
                     class="motion-rise motion-delay-3 min-w-0 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5 lg:col-span-3"
