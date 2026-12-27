@@ -31,16 +31,21 @@
 <meta name="msapplication-TileImage" content="{{ data_get(end($config['icons']), 'src') }}">
 
 <script type="text/javascript">
-    // Initialize the service worker
     if ('serviceWorker' in navigator) {
+        // Um único registo, na raiz. Os que ficaram noutros âmbitos (o âmbito '.' criava um por página,
+        // por exemplo "/tasks/") são removidos.
+        navigator.serviceWorker.getRegistrations().then(function (registrations) {
+            registrations.forEach(function (registration) {
+                if (new URL(registration.scope).pathname !== '/') {
+                    registration.unregister();
+                }
+            });
+        });
+
         navigator.serviceWorker.register('/serviceworker.js', {
-            scope: '.'
-        }).then(function (registration) {
-            // Registration was successful
-            console.log('Laravel PWA: ServiceWorker registration successful with scope: ', registration.scope);
-        }, function (err) {
-            // registration failed :(
-            console.log('Laravel PWA: ServiceWorker registration failed: ', err);
+            scope: '/'
+        }).catch(function (err) {
+            console.error('Registo do service worker falhou:', err);
         });
     }
 </script>

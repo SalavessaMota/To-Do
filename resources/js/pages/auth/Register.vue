@@ -13,6 +13,8 @@ const form = useForm({
     email: '',
     password: '',
     password_confirmation: '',
+    // Fuso horário do browser, para "hoje" e as horas baterem certo com o utilizador
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone ?? '',
 });
 
 const submit = () => {
@@ -27,7 +29,7 @@ const submit = () => {
         <Head title="Criar conta" />
 
         <form @submit.prevent="submit" class="flex flex-col gap-6">
-            <div class="grid gap-6 text-black dark:text-white">
+            <div class="grid gap-6">
                 <div class="grid gap-2">
                     <Label for="name">Nome</Label>
                     <Input
@@ -45,15 +47,7 @@ const submit = () => {
 
                 <div class="grid gap-2">
                     <Label for="email">Endereço de email</Label>
-                    <Input
-                        id="email"
-                        type="email"
-                        required
-                        :tabindex="2"
-                        autocomplete="email"
-                        v-model="form.email"
-                        placeholder="email@exemplo.com"
-                    />
+                    <Input id="email" type="email" required :tabindex="2" autocomplete="email" v-model="form.email" placeholder="email@exemplo.com" />
                     <InputError :message="form.errors.email" />
                 </div>
 

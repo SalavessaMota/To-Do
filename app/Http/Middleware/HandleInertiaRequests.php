@@ -2,7 +2,6 @@
 
 namespace App\Http\Middleware;
 
-//use Illuminate\Foundation\Inspiring;
 use App\Utils\PortugueseInspiring;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -38,6 +37,7 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
+        // Formato "texto - autor" (ver PortugueseInspiring)
         [$message, $author] = str(PortugueseInspiring::quotes()->random())->explode('-');
 
         return [

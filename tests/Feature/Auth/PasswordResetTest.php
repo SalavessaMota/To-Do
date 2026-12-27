@@ -2,17 +2,18 @@
 
 use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 
-uses(\Illuminate\Foundation\Testing\RefreshDatabase::class);
+uses(RefreshDatabase::class);
 
-test('reset password link screen can be rendered', function () {
+test('a página de recuperação da palavra-passe abre', function () {
     $response = $this->get('/forgot-password');
 
     $response->assertStatus(200);
 });
 
-test('reset password link can be requested', function () {
+test('o link para repor a palavra-passe pode ser pedido', function () {
     Notification::fake();
 
     $user = User::factory()->create();
@@ -22,7 +23,7 @@ test('reset password link can be requested', function () {
     Notification::assertSentTo($user, ResetPassword::class);
 });
 
-test('reset password screen can be rendered', function () {
+test('a página para repor a palavra-passe abre', function () {
     Notification::fake();
 
     $user = User::factory()->create();
@@ -38,7 +39,7 @@ test('reset password screen can be rendered', function () {
     });
 });
 
-test('password can be reset with valid token', function () {
+test('a palavra-passe pode ser reposta com um token válido', function () {
     Notification::fake();
 
     $user = User::factory()->create();

@@ -31,12 +31,12 @@ const submit = () => {
     <AuthBase title="Entre na sua conta" description="Introduza o seu email e palavra-passe para entrar">
         <Head title="Iniciar sessão" />
 
-        <div v-if="status" class="mb-4 text-center text-sm font-medium text-green-600">
+        <div v-if="status" class="mb-4 text-center text-sm font-medium text-success">
             {{ status }}
         </div>
 
         <form @submit.prevent="submit" class="flex flex-col gap-6">
-            <div class="grid gap-6 text-black dark:text-white">
+            <div class="grid gap-6">
                 <div class="grid gap-2">
                     <Label for="email">Endereço de email</Label>
                     <Input
@@ -53,9 +53,10 @@ const submit = () => {
                 </div>
 
                 <div class="grid gap-2">
-                    <div class="flex items-center justify-between">
-                        <Label for="password">Palavra-passe</Label>
-                        <TextLink v-if="canResetPassword" :href="route('password.request')" class="text-sm" :tabindex="5">
+                    <!-- Em ecrãs estreitos o link passa para a linha de baixo (à direita), em vez de partir o rótulo em duas linhas -->
+                    <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                        <Label for="password" class="whitespace-nowrap">Palavra-passe</Label>
+                        <TextLink v-if="canResetPassword" :href="route('password.request')" class="ml-auto text-sm" :tabindex="5">
                             Esqueceu-se da sua palavra-passe?
                         </TextLink>
                     </div>

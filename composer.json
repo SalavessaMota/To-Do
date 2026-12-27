@@ -1,6 +1,6 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "laravel/vue-starter-kit",
+    "name": "salavessamota/to-do",
     "type": "project",
     "description": "The skeleton application for the Laravel framework.",
     "keywords": [
@@ -10,8 +10,9 @@
     "license": "MIT",
     "require": {
         "php": "^8.2",
-        "claude-php/claude-3-api": "^0.1.23",
+        "anthropic-ai/sdk": "^1.25",
         "inertiajs/inertia-laravel": "^2.0",
+        "laravel-notification-channels/webpush": "^13.0",
         "laravel/framework": "^12.0",
         "laravel/tinker": "^2.10.1",
         "silviolleite/laravelpwa": "^2.0",
@@ -19,6 +20,7 @@
     },
     "require-dev": {
         "fakerphp/faker": "^1.23",
+        "laravel-lang/common": "^20.5",
         "laravel/pail": "^1.2.2",
         "laravel/pint": "^1.18",
         "laravel/sail": "^1.41",

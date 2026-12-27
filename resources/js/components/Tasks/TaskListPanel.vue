@@ -1,114 +1,116 @@
 <script setup lang="ts">
-/**
- * Importação de funcionalidades essenciais
- */
-import { ref, computed } from 'vue'
-import { defineProps, defineEmits } from 'vue'
-import TaskItem from './TaskItem.vue'
-import { ScrollArea } from '@/components/ui/scroll-area'
+import EmptyState from '@/components/EmptyState.vue';
+import { TASK_ROW_STATE } from '@/composables/useTaskActions';
+import type { Task } from '@/types/task';
+import { CircleCheck } from 'lucide-vue-next';
+import { type Component, computed, inject, ref } from 'vue';
+import TaskItem from './TaskItem.vue';
 
 /**
- * Interface da estrutura de uma tarefa
+ * Painel com uma lista de tarefas e o seu título: os três painéis do início e cada dia da lista de tarefas.
  */
-interface Task {
-    id: number
-    title: string
-    notes?: string
-    due_date?: string
-    start_time?: string
-    end_time?: string
-    priority?: 'high' | 'medium' | 'low'
-    completed: boolean
-}
+const props = withDefaults(
+    defineProps<{
+        title: string;
+        tasks: Task[];
+        isToday?: boolean;
+        emptyMessage?: string;
+        /** Ícone do estado vazio */
+        emptyIcon?: Component;
+        /** Mostrar a data em cada linha (numa lista agrupada por dia não é preciso) */
+        showDate?: boolean;
+        /** Desenhar o painel como cartão (início) ou como secção simples (lista por dias) */
+        card?: boolean;
+        /** Altura máxima da lista (26rem), com scroll próprio, a partir de sm; no telemóvel e sem esta prop, a lista cresce com o conteúdo */
+        scroll?: boolean;
+    }>(),
+    { showDate: true, card: false, scroll: false },
+);
+
+// As tarefas a ser eliminadas saem logo da lista, sem esperar pelo servidor (ver useTaskActions)
+const deleting = inject(TASK_ROW_STATE, null)?.deleting;
 
 /**
- * Props recebidas:
- * - title: título da secção
- * - tasks: lista de tarefas
- * - isToday: se a secção representa tarefas do dia atual
- */
-const props = defineProps<{
-    title: string
-    tasks: Task[]
-    isToday?: boolean
-}>()
-
-/**
- * Ordena as tarefas por data e hora
+ * Tarefas a mostrar, por data e hora de início. As que não têm data ficam no fim.
  */
 const sortedTasks = computed(() => {
-    return [...props.tasks].sort((a, b) => {
-        // Se não tiver due_date, fica no fim
-        if (!a.due_date) return 1
-        if (!b.due_date) return -1
+    return props.tasks
+        .filter((task) => !deleting?.has(task.id))
+        .sort((a, b) => {
+            if (!a.due_date) return 1;
+            if (!b.due_date) return -1;
 
-        // Compara datas
-        const dateComparison = a.due_date.localeCompare(b.due_date)
-        if (dateComparison !== 0) return dateComparison
+            const dateComparison = a.due_date.localeCompare(b.due_date);
+            if (dateComparison !== 0) return dateComparison;
 
-        // Se datas iguais, compara horas (ou deixa igual se não houver hora)
-        if (a.start_time && b.start_time) {
-            return a.start_time.localeCompare(b.start_time)
-        }
+            if (a.start_time && b.start_time) {
+                return a.start_time.localeCompare(b.start_time);
+            }
 
-        return 0
-    })
-})
+            return 0;
+        });
+});
 
-//Verificação se existem tarefas ou nao
-const hasNoTasks = computed(() => props.tasks.length === 0)
+const hasNoTasks = computed(() => sortedTasks.value.length === 0);
 
-/**
- * Eventos emitidos:
- * - toggle: alternar estado de conclusão da tarefa
- * - delete: eliminar tarefa
- */
 const emit = defineEmits<{
-    (e: 'toggle', id: number): void
-    (e: 'delete', id: number): void
-}>()
+    (e: 'toggle', id: number): void;
+    (e: 'delete', id: number): void;
+}>();
 
-/**
- * Armazena o ID da tarefa atualmente expandida
- */
-const expandedTask = ref<number | null>(null)
+// Só uma tarefa aberta de cada vez
+const expandedTask = ref<number | null>(null);
 
-/**
- * Alterna a expansão de uma tarefa
- */
 function toggle(id: number) {
-    expandedTask.value = (expandedTask.value === id) ? null : id
+    expandedTask.value = expandedTask.value === id ? null : id;
 }
 </script>
 
 <template>
-    <div class="p-6 mx-auto w-full md:w-full">
-        <!-- Título da secção -->
-        <h2
-            class="text-xl font-semibold mb-4 text-center mt-10 py-2 rounded"
-            :class="isToday ? 'bg-gray-200 text-black dark:bg-gray-700 dark:text-white' : ''"
-        >
-            {{ isToday ? 'HOJE' : title }}
-        </h2>
+    <section
+        :class="card ? 'flex h-full flex-col rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5' : 'flex flex-col'"
+        :aria-label="title"
+    >
+        <!-- Cabeçalho: título, número de tarefas e ações do painel -->
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            <h2 class="flex min-w-0 items-center gap-2 text-sm font-semibold" :class="isToday ? 'text-primary' : 'text-foreground'">
+                <span class="truncate">{{ title }}</span>
+                <span
+                    v-if="!hasNoTasks"
+                    class="rounded-full px-2 py-0.5 text-xs font-medium tabular-nums"
+                    :class="isToday ? 'bg-accent text-accent-foreground' : 'bg-muted text-muted-foreground'"
+                >
+                    {{ sortedTasks.length }}
+                    <span class="sr-only">{{ sortedTasks.length === 1 ? 'tarefa' : 'tarefas' }}</span>
+                </span>
+            </h2>
 
-        <!-- Lista de tarefas com scroll -->
-        <ScrollArea class="max-h-[625px] overflow-y-auto">
-            <div class="space-y-2 pr-2">
+            <!-- Ações do painel (por exemplo, passar todas as atrasadas para hoje); só com tarefas na lista -->
+            <div v-if="$slots.actions && !hasNoTasks" class="flex shrink-0">
+                <slot name="actions" />
+            </div>
+        </div>
+
+        <!-- relative: os textos só para leitores de ecrã (sr-only) ficam presos a esta caixa e não esticam a página.
+             -m-1 p-1: folga para o anel de foco e a sombra das linhas não serem cortados pelo scroll. -->
+        <div class="relative -m-1 p-1" :class="scroll ? 'sm:max-h-[26rem] sm:overflow-y-auto' : ''">
+            <!-- As linhas entram, saem e mudam de posição com animação (regras "task-list" em app.css).
+                 Sem "appear": ao abrir a página a lista aparece já no sítio, sem animação. -->
+            <TransitionGroup name="task-list" tag="div" class="task-list relative">
                 <TaskItem
                     v-for="task in sortedTasks"
                     :key="task.id"
                     :task="task"
+                    :show-date="showDate"
                     :is-expanded="expandedTask === task.id"
-                    @toggle-expand="toggle(task.id)"
-                    @toggle-complete="id => emit('toggle', id)"
-                    @delete-task="id => emit('delete', id)"
+                    @toggle-expand="toggle"
+                    @toggle-complete="(id) => emit('toggle', id)"
+                    @delete-task="(id) => emit('delete', id)"
                 />
-            </div>
-        </ScrollArea>
-
-        <!-- Mensagem quando não há tarefas -->
-        <div v-if="hasNoTasks" class="text-center text-gray-500 mt-4">
-            Não tem {{ title.toLowerCase() }}.
+            </TransitionGroup>
         </div>
-    </div>
+
+        <!-- Sem tarefas -->
+        <EmptyState v-if="hasNoTasks" :icon="emptyIcon ?? CircleCheck" :title="emptyMessage ?? `Não tem ${title.toLowerCase()}.`" compact />
+    </section>
 </template>

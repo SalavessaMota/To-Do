@@ -1,8 +1,9 @@
 <?php
 
-use App\Models\User;
 use App\Models\Task;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+
 use function Pest\Laravel\putJson;
 
 uses(RefreshDatabase::class);
@@ -14,7 +15,7 @@ it('permite criar uma tarefa válida', function () {
 
     $response = $this->post(route('tasks.store'), [
         'title' => 'Tarefa válida',
-        'due_date' => now()->toDateString(),
+        'due_date' => $user->today(),
         'priority' => 'medium',
     ]);
 
@@ -24,7 +25,7 @@ it('permite criar uma tarefa válida', function () {
 
     expect($task->user_id)->toBe($user->id);
     expect($task->title)->toBe('Tarefa válida');
-    expect($task->due_date)->toBe(now()->toDateString());
+    expect($task->due_date)->toBe($user->today());
     expect($task->priority)->toBe('medium');
 });
 
@@ -34,7 +35,7 @@ it('não permite criar uma tarefa sem título', function () {
     $this->actingAs($user);
 
     $response = $this->post(route('tasks.store'), [
-        'due_date' => now()->toDateString(),
+        'due_date' => $user->today(),
         'priority' => 'low',
     ]);
 
@@ -124,9 +125,10 @@ it('permite apagar uma tarefa', function () {
 
     $this->actingAs($user);
 
-    $response = $this->delete(route('tasks.destroy', $task));
+    $this->delete(route('tasks.destroy', $task))->assertRedirect();
 
-    $this->assertDatabaseMissing('tasks', [
+    // A tarefa vai para a reciclagem; só é apagada de vez mais tarde
+    $this->assertSoftDeleted('tasks', [
         'id' => $task->id,
     ]);
 });

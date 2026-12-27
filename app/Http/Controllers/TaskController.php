@@ -2,131 +2,161 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\Tasks\CalendarEventsRequest;
+use App\Http\Requests\Tasks\RescheduleTaskRequest;
+use App\Http\Requests\Tasks\StoreTaskRequest;
+use App\Http\Requests\Tasks\TaskFilterRequest;
+use App\Http\Requests\Tasks\UpdateTaskRequest;
+use App\Models\Subtask;
 use App\Models\Task;
 use App\Models\TaskFile;
+use App\Models\User;
+use App\Support\IcsCalendar;
+use App\Support\TaskSearch;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Log;
+use Illuminate\Http\Response as HttpResponse;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
+use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
+/**
+ * Tarefas do utilizador: lista, calendário, exportação, criação, edição, reciclagem, anexos e ações rápidas.
+ * A autorização é feita pela TaskPolicy e pela TaskFilePolicy.
+ */
 class TaskController extends Controller
 {
     /**
-     * Lista as tarefas com base nos filtros fornecidos (estado, prioridade, data).
+     * Máximo de tarefas num ficheiro exportado.
      */
-    public function index(Request $request)
+    private const EXPORT_LIMIT = 5000;
+
+    /**
+     * Lista as tarefas pelos filtros do pedido (estado, prioridade, data, etiqueta e texto), até ao limite pedido.
+     */
+    public function index(TaskFilterRequest $request): Response
     {
-        $filters = $request->only(['state', 'priority', 'due_date']);
+        $filters = $request->filters();
+        $limit = $request->limit();
 
-        if (!$request->hasAny(['state', 'priority', 'due_date'])) {
-            $filters['due_date'] = now()->toDateString();
+        $query = $request->user()->tasks()
+            ->when($filters['state'] !== 'all', fn ($query) => $query->where('completed', $filters['state'] === 'completed'))
+            ->when($filters['priority'] !== 'all', fn ($query) => $query->where('priority', $filters['priority']))
+            ->when($filters['due_date'], fn ($query, $date) => $query->dueOn($date))
+            ->when($filters['tag'], fn ($query, $tag) => $query->whereHas('tags', fn ($tags) => $tags->whereKey($tag)))
+            ->orderByRaw('due_date is null')
+            ->orderBy('due_date')
+            ->orderBy('start_time')
+            ->orderBy('id');
+
+        $terms = TaskSearch::terms($filters['q']);
+
+        if ($terms !== []) {
+            // O texto está cifrado: a pesquisa escolhe os ids em PHP (um a mais do que o limite, ver abaixo)
+            // e a consulta fica só com esses
+            $query->whereKey(TaskSearch::matchingIds($query, $terms, $limit + 1));
         }
 
-        $query = Task::where('user_id', Auth::id());
-
-        if (!empty($filters['state']) && $filters['state'] !== 'all') {
-            $query->where('completed', $filters['state'] === 'completed');
-        }
-
-        if (!empty($filters['priority']) && $filters['priority'] !== 'all') {
-            $query->where('priority', $filters['priority']);
-        }
-
-        if (!empty($filters['due_date'])) {
-            $query->where('due_date', $filters['due_date']);
-        }
-
-        $tasks = $query->withCount('files')->orderBy('due_date', 'desc')->get();
+        // Pede-se uma tarefa a mais do que o limite só para saber se ainda há mais por mostrar
+        $tasks = $query->with(['tags', 'subtasks'])->withCount('files')->limit($limit + 1)->get();
 
         return Inertia::render('Tasks/Index', [
-            'tasks' => $tasks,
+            'tasks' => $tasks->take($limit)->values(),
             'filters' => $filters,
+            'tags' => $this->userTags($request),
+            'limit' => $limit,
+            // No limite máximo deixa de se oferecer "Carregar mais": o pedido seguinte seria recusado
+            'hasMore' => $tasks->count() > $limit && $limit < TaskFilterRequest::MAX_LIMIT,
+            'pageSize' => TaskFilterRequest::PAGE_SIZE,
         ]);
     }
 
     /**
-     * Mostra todas as tarefas num formato de calendário.
+     * Página do calendário. As tarefas são pedidas pelo próprio calendário, por intervalo (ver events()).
      */
-    public function calendar()
+    public function calendar(): Response
     {
-        $tasks = Task::with('files')->where('user_id', Auth::id())->get();
+        return Inertia::render('Tasks/Calendar');
+    }
 
-        return Inertia::render('Tasks/Calendar', [
-            'tasks' => $tasks,
+    /**
+     * Tarefas com data dentro do intervalo visível no calendário.
+     */
+    public function events(CalendarEventsRequest $request): JsonResponse
+    {
+        [$from, $until] = $request->range();
+
+        return response()->json([
+            'tasks' => $request->user()->tasks()
+                ->where('due_date', '>=', $from)
+                ->where('due_date', '<', $until)
+                ->with('files')
+                ->orderBy('due_date')
+                ->orderBy('start_time')
+                ->get(),
+        ]);
+    }
+
+    /**
+     * Exporta as tarefas com data para um ficheiro de calendário (.ics).
+     */
+    public function exportIcs(Request $request): HttpResponse
+    {
+        $user = $request->user();
+
+        // Das mais recentes para as mais antigas: se o limite cortar alguma coisa, corta o passado distante
+        $tasks = $user->tasks()
+            ->whereNotNull('due_date')
+            ->with('tags')
+            ->orderByDesc('due_date')
+            ->orderByDesc('start_time')
+            ->limit(self::EXPORT_LIMIT)
+            ->get();
+
+        // O domínio dos identificadores vem da configuração, não do pedido: exportar por dois endereços
+        // do mesmo site (com e sem "www") não duplica os eventos ao importar de novo
+        $host = parse_url((string) config('app.url'), PHP_URL_HOST) ?: 'localhost';
+
+        $ics = IcsCalendar::render($tasks, $user->timezone ?: User::DEFAULT_TIMEZONE, $host, config('app.name'));
+
+        return response($ics, 200, [
+            'Content-Type' => 'text/calendar; charset=utf-8',
+            'Content-Disposition' => 'attachment; filename="tarefas.ics"',
+            // Tem dados pessoais: não fica guardado em caches partilhadas
+            'Cache-Control' => 'private, no-store',
         ]);
     }
 
     /**
      * Formulário de criação de nova tarefa.
      */
-    public function create()
+    public function create(Request $request): Response
     {
-        return Inertia::render('Tasks/Create');
+        return Inertia::render('Tasks/Create', [
+            'tags' => $this->userTags($request),
+        ]);
     }
 
     /**
-     * Armazena uma nova tarefa.
+     * Cria a tarefa com as etiquetas e as subtarefas; os anexos são guardados a seguir.
      */
-    public function store(Request $request)
+    public function store(StoreTaskRequest $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'title'         => 'required|string|max:255',
-            'notes'         => 'nullable|string',
-            'due_date'      => 'date|after_or_equal:today',
-            'start_time'    => [
-                'nullable',
-                'date_format:H:i',
-                function ($attribute, $value, $fail) use ($request) {
-                    $dueDate = $request->input('due_date');
-                    if ($dueDate === now()->toDateString() && $value) {
-                        $currentTime = now()->format('H:i');
-                        if ($value < $currentTime) {
-                            $fail('A hora de início não pode ser no passado.');
-                        }
-                    }
-                },
-            ],
-            'end_time'      => [
-                'nullable',
-                'date_format:H:i',
-                function ($attribute, $value, $fail) use ($request) {
-                    $startTime = $request->input('start_time');
-                    if ($startTime && $value && strtotime($value) <= strtotime($startTime)) {
-                        $fail('A hora de término deve ser depois da hora de início.');
-                    }
-                },
-            ],
-            'priority'      => 'required|in:high,medium,low',
-            'attachments.*' => 'file|max:10240',
-        ], [
-            'due_date' => 'Selecione uma data.',
-        ]);
+        // Tudo ou nada: se as etiquetas ou as subtarefas falharem, a tarefa não fica criada a meio
+        $task = DB::transaction(function () use ($request): Task {
+            $task = $request->user()->tasks()->create($request->safe()->except(['attachments', 'tags', 'subtasks']));
 
-        $validated['user_id'] = Auth::id();
+            $task->tags()->sync($request->validated('tags') ?? []);
+            $task->syncSubtasks($request->validated('subtasks') ?? []);
 
-        if (!empty($validated['start_time']) && !empty($validated['end_time'])) {
-            $start = strtotime($validated['start_time']);
-            $end = strtotime($validated['end_time']);
-            if ($end < $start) {
-                $end += 24 * 60 * 60;
-            }
-            $validated['duration'] = ($end - $start) / 60;
-        }
+            return $task;
+        });
 
-        $task = Task::create($validated);
-
-        if ($request->hasFile('attachments')) {
-            foreach ($request->file('attachments') as $file) {
-                $path = $file->store('attachments', 'public');
-
-                $task->files()->create([
-                    'filename' => $file->getClientOriginalName(),
-                    'path'     => $path,
-                ]);
-            }
-        }
+        $this->storeAttachments($request, $task);
 
         return redirect()->back();
     }
@@ -134,89 +164,56 @@ class TaskController extends Controller
     /**
      * Mostra os detalhes de uma tarefa específica.
      */
-    public function show($id)
+    public function show(Task $task): Response
     {
-        $task = Task::with('files')->where('user_id', Auth::id())->findOrFail($id);
+        $this->authorize('view', $task);
 
         return Inertia::render('Tasks/Show', [
-            'task' => $task,
+            'task' => $task->load(['files', 'tags', 'subtasks']),
         ]);
     }
 
     /**
      * Formulário de edição de uma tarefa.
      */
-    public function edit($id)
+    public function edit(Request $request, Task $task): Response
     {
-        $task = Task::where('user_id', Auth::id())->findOrFail($id);
+        $this->authorize('update', $task);
 
         return Inertia::render('Tasks/Edit', [
-            'task' => $task->load('files'),
+            'task' => $task->load(['files', 'tags', 'subtasks']),
+            'tags' => $this->userTags($request),
         ]);
     }
 
     /**
-     * Actualiza os dados de uma tarefa.
+     * Atualiza os dados de uma tarefa, as etiquetas e as subtarefas.
      */
-    public function update(Request $request, $id)
+    public function update(UpdateTaskRequest $request, Task $task): RedirectResponse
     {
-        $task = Task::where('user_id', Auth::id())->findOrFail($id);
+        $this->authorize('update', $task);
 
-        foreach (['start_time', 'end_time'] as $field) {
-            $value = $request->input($field);
-            if ($value && preg_match('/^\d{2}:\d{2}(:\d{2})?$/', $value)) {
-                $request->merge([$field => substr($value, 0, 5)]);
+        DB::transaction(function () use ($request, $task): void {
+            $wasCompleted = $task->completed;
+
+            $task->update($request->safe()->except(['attachments', 'tags', 'subtasks']));
+
+            // Um formulário com ficheiros não consegue enviar uma lista vazia: sem o campo, a tarefa fica sem etiquetas
+            $changes = $task->tags()->sync($request->validated('tags') ?? []);
+
+            // Mudar só as etiquetas também conta como alteração da tarefa: um rascunho antigo deixa de servir
+            if ($changes['attached'] !== [] || $changes['detached'] !== []) {
+                $task->touch();
             }
-        }
 
-        $today = now()->toDateString();
+            // Tal como as etiquetas: sem o campo, a tarefa fica sem subtarefas
+            $task->syncSubtasks($request->validated('subtasks') ?? []);
 
-        $validated = $request->validate([
-            'title'       => 'required|string|max:255',
-            'notes'       => 'nullable|string',
-            'due_date'    => ['nullable', 'date'],
-            'start_time'  => 'nullable|date_format:H:i',
-            'end_time'    => [
-                'nullable',
-                'date_format:H:i',
-                function ($attribute, $value, $fail) use ($request) {
-                    $start = $request->input('start_time');
-                    if ($start && $value && strtotime($value) <= strtotime($start)) {
-                        $fail('A hora de término deve ser após a hora de início.');
-                    }
-                },
-            ],
-            'priority'    => 'required|in:high,medium,low',
-            'completed'   => [
-                'nullable',
-                'boolean',
-                function ($attribute, $value, $fail) use ($request, $today) {
-                    $dueDate = $request->input('due_date');
-                    if ($value && $dueDate && $dueDate > $today) {
-                        $fail('Não é possível marcar como concluída uma tarefa com data futura.');
-                    }
-                },
-            ],
-        ], [
-            'due_date.after_or_equal' => 'A data para realização deve ser hoje ou no futuro.',
-            'end_time.date_format'    => 'A hora de término deve ter o formato HH:MM.',
-            'end_time.*'              => 'A hora de término deve ser após a hora de início.',
-            'completed.*'             => 'Não é possível marcar como concluída uma tarefa com data futura.',
-            'attachments.*'           => 'file|max:10240',
-        ]);
+            // Só agora, com as etiquetas e subtarefas novas já gravadas, para a ocorrência seguinte as copiar
+            $task->syncRecurrence($wasCompleted);
+        });
 
-        $task->update($validated);
-
-        if ($request->hasFile('attachments')) {
-            foreach ($request->file('attachments') as $file) {
-                $path = $file->store('attachments', 'public');
-
-                $task->files()->create([
-                    'filename' => $file->getClientOriginalName(),
-                    'path'     => $path,
-                ]);
-            }
-        }
+        $this->storeAttachments($request, $task);
 
         return redirect()->back();
     }
@@ -224,65 +221,169 @@ class TaskController extends Controller
     /**
      * Alterna o estado de conclusão de uma tarefa.
      */
-    public function toggle(int $id)
+    public function toggle(Request $request, Task $task): JsonResponse|RedirectResponse
     {
-        $task = Task::where('user_id', Auth::id())->findOrFail($id);
-        $task->completed = !$task->completed;
-        $task->save();
+        $this->authorize('update', $task);
 
-        return redirect()->back();
+        // Concluir e criar a ocorrência seguinte (ou reabrir e retirá-la) é uma só operação
+        DB::transaction(function () use ($task): void {
+            $wasCompleted = $task->completed;
+
+            $task->update(['completed' => ! $wasCompleted]);
+            $task->syncRecurrence($wasCompleted);
+        });
+
+        return $this->done($request);
     }
 
     /**
-     * Remove uma tarefa específica.
+     * Envia uma tarefa para a reciclagem. Os anexos mantêm-se até à eliminação definitiva.
      */
-    public function destroy($id)
+    public function destroy(Request $request, Task $task): JsonResponse|RedirectResponse
     {
-        $task = Task::findOrFail($id);
-
-        if ($task->user_id !== Auth::id()) {
-            abort(403);
-        }
+        $this->authorize('delete', $task);
 
         $task->delete();
+
+        // Uma tarefa por concluir que se repete é a única que transporta a série: a lista avisa que ela termina aqui
+        return $this->done($request, $task->recurrence && ! $task->completed ? ['ended_series' => true] : []);
     }
 
     /**
-     * Elimina um ficheiro associado à tarefa.
+     * Recupera uma tarefa da reciclagem.
      */
-    public function deleteFile($id)
+    public function restore(Request $request, Task $task): JsonResponse|RedirectResponse
     {
-        $file = TaskFile::findOrFail($id);
+        $this->authorize('restore', $task);
 
-        if ($file->task->user_id !== Auth::id()) {
-            abort(403);
-        }
+        $task->restore();
 
-        $taskId = $file->task_id;
+        return $this->done($request);
+    }
 
-        Storage::disk('public')->delete($file->path);
+    /**
+     * Alterna o estado de uma subtarefa (a rota garante que pertence à tarefa).
+     */
+    public function toggleSubtask(Request $request, Task $task, Subtask $subtask): JsonResponse|RedirectResponse
+    {
+        $this->authorize('update', $task);
+
+        $subtask->update(['completed' => ! $subtask->completed]);
+
+        return $this->done($request);
+    }
+
+    /**
+     * Resposta das ações rápidas das listas (concluir, eliminar, recuperar). As listas pedem-nas em JSON
+     * e recarregam os dados a seguir: um pedido destes não pode ser cancelado por outra navegação, ao
+     * contrário de uma visita do Inertia. Os restantes pedidos voltam à página anterior.
+     *
+     * @param  array<string, mixed>  $extra  Campos a juntar à resposta JSON.
+     */
+    private function done(Request $request, array $extra = []): JsonResponse|RedirectResponse
+    {
+        return $request->wantsJson()
+            ? response()->json(['success' => true, ...$extra])
+            : redirect()->back();
+    }
+
+    /**
+     * Descarrega um anexo. É sempre enviado como download, nunca aberto no browser.
+     */
+    public function downloadFile(TaskFile $file): StreamedResponse
+    {
+        $this->authorize('view', $file);
+
+        abort_unless(Storage::disk(TaskFile::DISK)->exists($file->path), 404);
+
+        return Storage::disk(TaskFile::DISK)->download($file->path, TaskFile::safeName($file->filename));
+    }
+
+    /**
+     * Elimina um ficheiro associado à tarefa (o modelo apaga-o também do disco).
+     */
+    public function deleteFile(TaskFile $file): RedirectResponse
+    {
+        $this->authorize('delete', $file);
+
         $file->delete();
 
-        return redirect()->route('tasks.edit', $taskId);
+        return redirect()->route('tasks.edit', $file->task_id);
     }
 
     /**
      * Reagenda uma tarefa (data e/ou horas).
      */
-    public function reschedule(Request $request, Task $task)
+    public function reschedule(RescheduleTaskRequest $request, Task $task): JsonResponse
     {
-        if ($task->user_id !== Auth::id()) {
-            return response()->json([
-                'message' => 'Não tem permissão para alterar esta tarefa.'
-            ], Response::HTTP_FORBIDDEN);
-        }
+        $this->authorize('update', $task);
 
-        $task->update([
-            'due_date'   => $request->due_date,
-            'start_time' => $request->start_time,
-            'end_time'   => $request->end_time,
+        $validated = $request->validated();
+
+        $task->moveTo($validated['due_date'], [
+            'start_time' => $validated['start_time'] ?? null,
+            'end_time' => $validated['end_time'] ?? null,
         ]);
 
         return response()->json(['success' => true]);
+    }
+
+    /**
+     * Passa para hoje uma tarefa atrasada por concluir. As horas mantêm-se.
+     */
+    public function moveToToday(Request $request, Task $task): JsonResponse|RedirectResponse
+    {
+        $this->authorize('update', $task);
+
+        $today = $request->user()->today();
+
+        // Só faz sentido para o que ficou para trás: uma tarefa futura ou já concluída não é puxada para hoje
+        abort_unless(! $task->completed && $task->due_date && substr((string) $task->due_date, 0, 10) < $today, 422);
+
+        $task->postponeTo($today);
+
+        return $this->done($request, ['moved' => 1]);
+    }
+
+    /**
+     * Passa para hoje todas as tarefas atrasadas por concluir do utilizador.
+     */
+    public function moveOverdueToToday(Request $request): JsonResponse|RedirectResponse
+    {
+        $today = $request->user()->today();
+
+        // Uma a uma, pelo modelo: as tarefas que se repetem acertam a série ao mudar de dia
+        $moved = DB::transaction(function () use ($request, $today): int {
+            // Com bloqueio: uma tarefa concluída noutro pedido neste instante já não é movida
+            $tasks = $request->user()->tasks()->overdue($today)->lockForUpdate()->get();
+
+            $tasks->each->postponeTo($today);
+
+            return $tasks->count();
+        });
+
+        return $this->done($request, ['moved' => $moved]);
+    }
+
+    /**
+     * Etiquetas do utilizador, para os formulários e para o filtro da lista.
+     */
+    private function userTags(Request $request): Collection
+    {
+        return $request->user()->tags()->orderBy('name')->get();
+    }
+
+    /**
+     * Guarda os anexos enviados. Corre fora da transação: os ficheiros só vão para o disco
+     * depois de a tarefa estar gravada.
+     */
+    private function storeAttachments(Request $request, Task $task): void
+    {
+        foreach ($request->file('attachments', []) as $file) {
+            $task->files()->create([
+                'filename' => TaskFile::safeName($file->getClientOriginalName(), $file->extension()),
+                'path' => $file->store('attachments', TaskFile::DISK),
+            ]);
+        }
     }
 }

@@ -14,6 +14,7 @@ return new class extends Migration
         Schema::create('tasks', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('user_id');
+            // Cifrados (ver os casts de Task), por isso TEXT
             $table->text('title');
             $table->text('notes')->nullable();
             $table->date('due_date')->nullable();

@@ -1,123 +1,154 @@
 <script setup lang="ts">
-/**
- * Importações
- */
-import { defineProps } from 'vue'
-import { Head, Link } from '@inertiajs/vue3'
-import AppLayout from '@/layouts/AppLayout.vue'
-import type { BreadcrumbItem } from '@/types'
-import { Button } from '@/components/ui/button'
+import PageHeader from '@/components/PageHeader.vue';
+import TagChip from '@/components/Tasks/TagChip.vue';
+import { Button } from '@/components/ui/button';
+import AppLayout from '@/layouts/AppLayout.vue';
+import { formatDate, formatTimeRange } from '@/lib/dates';
+import { priorityOf } from '@/lib/priority';
+import { recurrenceLabel } from '@/lib/recurrence';
+import { reminderLabel } from '@/lib/reminders';
+import type { BreadcrumbItem } from '@/types';
+import type { Task } from '@/types/task';
+import { Head, Link } from '@inertiajs/vue3';
+import { ArrowLeft, Check, Circle, CircleCheck, Paperclip, Pencil } from 'lucide-vue-next';
+import { computed } from 'vue';
 
-/**
- * Definição dos tipos
- */
-interface TaskFile {
-    id: number
-    filename: string
-    path: string
-}
+const props = defineProps<{
+    task: Task;
+}>();
 
-interface Task {
-    id: number
-    title: string
-    notes?: string
-    due_date?: string
-    start_time?: string
-    end_time?: string
-    priority?: 'high' | 'medium' | 'low'
-    completed: boolean
-    files?: TaskFile[]
-}
+const breadcrumbs: BreadcrumbItem[] = [{ title: 'Tarefa', href: route('tasks.show', props.task.id) }];
 
-/**
- * Props recebidas
- */
-const props = defineProps<{ task: Task }>()
-
-/**
- * Breadcrumbs de navegação
- */
-const breadcrumbs: BreadcrumbItem[] = [
-    {
-        title: 'Detalhes da Tarefa',
-        href: route('tasks.show', props.task.id),
-    },
-]
+const priority = computed(() => priorityOf(props.task.priority));
+const timeRange = computed(() => formatTimeRange(props.task.start_time, props.task.end_time));
+const recurrence = computed(() => recurrenceLabel(props.task));
+const reminder = computed(() => reminderLabel(props.task.remind_minutes_before));
 </script>
 
 <template>
     <Head title="Detalhes da Tarefa" />
 
     <AppLayout :breadcrumbs="breadcrumbs">
-        <div class="w-1/2 mx-auto p-6">
-            <h1 class="text-3xl font-bold text-center mb-4">Detalhes da Tarefa</h1>
+        <div class="flex flex-col gap-6">
+            <PageHeader :title="task.title">
+                <template #description>
+                    <span class="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <!-- Estado e prioridade, com texto além da cor -->
+                        <span
+                            class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium"
+                            :class="task.completed ? 'bg-accent text-accent-foreground' : 'bg-muted text-muted-foreground'"
+                        >
+                            <CircleCheck v-if="task.completed" class="h-3.5 w-3.5" aria-hidden="true" />
+                            <Circle v-else class="h-3.5 w-3.5" aria-hidden="true" />
+                            {{ task.completed ? 'Concluída' : 'Pendente' }}
+                        </span>
+                        <span class="inline-flex items-center gap-1.5 text-xs font-medium" :class="priority.text">
+                            <span class="h-2 w-2 rounded-full" :class="priority.dot" aria-hidden="true" />
+                            Prioridade {{ priority.label }}
+                        </span>
+                    </span>
+                </template>
+                <template #actions>
+                    <Button variant="outline" as-child>
+                        <Link :href="route('tasks.index')">
+                            <ArrowLeft aria-hidden="true" />
+                            Ir para as tarefas
+                        </Link>
+                    </Button>
+                    <Button as-child>
+                        <Link :href="route('tasks.edit', task.id)">
+                            <Pencil aria-hidden="true" />
+                            Editar
+                        </Link>
+                    </Button>
+                </template>
+            </PageHeader>
 
-            <!-- Cartão com os detalhes da tarefa -->
-            <div class="shadow rounded p-6 border border-gray-200">
-                <p class="text-xl font-semibold text-center">
-                    <strong class="mr-2">Título:</strong> {{ task.title }}
-                </p>
+            <div class="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
+                <!-- Conteúdo da tarefa -->
+                <div class="flex min-w-0 flex-col gap-5">
+                    <section class="rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5" aria-labelledby="notes-title">
+                        <h2 id="notes-title" class="mb-2 text-sm font-semibold">Notas</h2>
+                        <p v-if="task.notes" class="whitespace-pre-line break-words text-sm">{{ task.notes }}</p>
+                        <p v-else class="text-sm text-muted-foreground">Sem notas.</p>
+                    </section>
 
-                <p v-if="task.notes" class="mt-2 text-black dark:text-white">
-                    <strong class="mr-2 text-gray-500">Notas:</strong> {{ task.notes }}
-                </p>
-
-                <p v-if="task.due_date" class="mt-2 text-gray-500">
-                    <strong class="mr-2">Data para Realização:</strong> {{ task.due_date }}
-                </p>
-
-                <p v-if="task.start_time && task.end_time" class="mt-2 text-gray-500">
-                    <strong class="mr-2">Horário:</strong> {{ task.start_time }} - {{ task.end_time }}
-                </p>
-
-                <p v-if="task.priority" class="mt-2 text-gray-500">
-                    <strong class="mr-2">Prioridade:</strong>
-                    <span
-                        :class="{
-              'text-red-500': task.priority === 'high',
-              'text-yellow-500': task.priority === 'medium',
-              'text-green-500': task.priority === 'low'
-            }"
+                    <!-- Subtarefas (só de leitura; concluem-se nas listas ou ao editar) -->
+                    <section
+                        v-if="task.subtasks && task.subtasks.length"
+                        class="rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5"
+                        aria-labelledby="subtasks-title"
                     >
-            {{ task.priority === 'high' ? 'Alta' : task.priority === 'medium' ? 'Média' : 'Baixa' }}
-          </span>
-                </p>
+                        <h2 id="subtasks-title" class="mb-3 text-sm font-semibold">Subtarefas</h2>
+                        <ul class="space-y-2 text-sm">
+                            <li v-for="subtask in task.subtasks" :key="subtask.id" class="flex items-start gap-2">
+                                <Check v-if="subtask.completed" class="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                                <Circle v-else class="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                                <span class="min-w-0 break-words" :class="{ 'text-muted-foreground line-through': subtask.completed }">{{
+                                    subtask.title
+                                }}</span>
+                                <span class="sr-only">{{ subtask.completed ? '(concluída)' : '(por concluir)' }}</span>
+                            </li>
+                        </ul>
+                    </section>
 
-                <p class="mt-2 text-gray-500">
-                    <strong class="mr-2">Estado:</strong>
-                    <span :class="{ 'text-green-500': task.completed, 'text-gray-500': !task.completed }">
-            {{ task.completed ? 'Concluída' : 'Pendente' }}
-          </span>
-                </p>
-
-                <!-- Lista de anexos -->
-                <div v-if="task.files && task.files.length" class="mt-6">
-                    <h2 class="text-lg font-semibold mb-2">Anexos</h2>
-                    <ul class="list-disc list-inside space-y-2">
-                        <li v-for="file in task.files" :key="file.id">
-                            <a
-                                :href="`/storage/${file.path}`"
-                                target="_blank"
-                                rel="noopener"
-                                class="text-blue-600 hover:underline"
-                                download
-                            >
-                                {{ file.filename }}
-                            </a>
-                        </li>
-                    </ul>
+                    <!-- Lista de anexos -->
+                    <section
+                        v-if="task.files && task.files.length"
+                        class="rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5"
+                        aria-labelledby="files-title"
+                    >
+                        <h2 id="files-title" class="mb-3 text-sm font-semibold">Anexos</h2>
+                        <ul class="space-y-2">
+                            <li v-for="file in task.files" :key="file.id">
+                                <a
+                                    :href="route('tasks.files.download', file.id)"
+                                    class="flex items-center gap-2 rounded-lg border border-border bg-background px-3 py-2 text-sm font-medium text-primary transition-colors hover:bg-accent"
+                                >
+                                    <Paperclip class="h-4 w-4 shrink-0" aria-hidden="true" />
+                                    <span class="min-w-0 truncate">{{ file.filename }}</span>
+                                </a>
+                            </li>
+                        </ul>
+                    </section>
                 </div>
-            </div>
 
-            <!-- Botões de navegação -->
-            <div class="mt-4 flex gap-4">
-                <Button variant="secondary" class="flex-1">
-                    <Link :href="route('tasks.index')">Ir para as tarefas</Link>
-                </Button>
+                <!-- Dados da tarefa -->
+                <section class="rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5" aria-labelledby="details-title">
+                    <h2 id="details-title" class="mb-3 text-sm font-semibold">Detalhes</h2>
+                    <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2.5 text-sm">
+                        <dt class="text-muted-foreground">Data para Realização</dt>
+                        <dd>{{ task.due_date ? formatDate(task.due_date, 'long') : 'Sem data' }}</dd>
 
-                <Button class="flex-1">
-                    <Link :href="route('tasks.edit', task.id)">Editar</Link>
-                </Button>
+                        <template v-if="timeRange">
+                            <dt class="text-muted-foreground">Horário</dt>
+                            <dd>{{ timeRange }}</dd>
+                        </template>
+
+                        <template v-if="recurrence">
+                            <dt class="text-muted-foreground">Repete</dt>
+                            <dd>{{ recurrence }}</dd>
+                        </template>
+
+                        <template v-if="reminder">
+                            <dt class="text-muted-foreground">Lembrete</dt>
+                            <dd>{{ reminder }}</dd>
+                        </template>
+
+                        <dt class="text-muted-foreground">Prioridade</dt>
+                        <dd :class="priority.text">{{ priority.label }}</dd>
+
+                        <dt class="text-muted-foreground">Estado</dt>
+                        <dd>{{ task.completed ? 'Concluída' : 'Pendente' }}</dd>
+
+                        <template v-if="task.tags && task.tags.length">
+                            <dt class="text-muted-foreground">Etiquetas</dt>
+                            <dd class="flex flex-wrap gap-1">
+                                <TagChip v-for="tag in task.tags" :key="tag.id" :tag="tag" />
+                            </dd>
+                        </template>
+                    </dl>
+                </section>
             </div>
         </div>
     </AppLayout>

@@ -1,16 +1,17 @@
 <?php
 
 use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 
-uses(\Illuminate\Foundation\Testing\RefreshDatabase::class);
+uses(RefreshDatabase::class);
 
-test('login screen can be rendered', function () {
+test('a página de login abre', function () {
     $response = $this->get('/login');
 
     $response->assertStatus(200);
 });
 
-test('users can authenticate using the login screen', function () {
+test('o utilizador pode iniciar sessão na página de login', function () {
     $user = User::factory()->create();
 
     $response = $this->post('/login', [
@@ -22,7 +23,7 @@ test('users can authenticate using the login screen', function () {
     $response->assertRedirect(route('dashboard', absolute: false));
 });
 
-test('users can not authenticate with invalid password', function () {
+test('não inicia sessão com a palavra-passe errada', function () {
     $user = User::factory()->create();
 
     $this->post('/login', [
@@ -33,7 +34,7 @@ test('users can not authenticate with invalid password', function () {
     $this->assertGuest();
 });
 
-test('users can logout', function () {
+test('o utilizador pode terminar a sessão', function () {
     $user = User::factory()->create();
 
     $response = $this->actingAs($user)->post('/logout');
