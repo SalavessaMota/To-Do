@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -21,6 +22,26 @@ class Task extends Model
     public const PRIORITIES = ['high', 'medium', 'low'];
 
     public const RECURRENCES = ['daily', 'weekdays', 'weekly', 'monthly', 'yearly'];
+
+    /**
+     * Antecedências possíveis para o lembrete, em minutos (0 = na hora da tarefa).
+     */
+    public const REMINDER_OPTIONS = [0, 10, 30, 60, 1440];
+
+    /**
+     * Hora a que se considera que começa uma tarefa sem hora, para efeitos de lembrete.
+     */
+    public const REMINDER_DEFAULT_TIME = '09:00:00';
+
+    /**
+     * Horas de tolerância: um lembrete que devia ter saído há mais tempo do que isto já não é enviado.
+     */
+    public const REMINDER_GRACE_HOURS = 6;
+
+    /**
+     * Campos de que depende a hora do lembrete.
+     */
+    private const REMINDER_FIELDS = ['due_date', 'start_time', 'remind_minutes_before'];
 
     /**
      * Dias que uma tarefa eliminada fica recuperável antes de ser apagada de vez.
@@ -58,6 +79,25 @@ class Task extends Model
 
             // Quem apontava para esta tarefa como ocorrência seguinte deixa de apontar
             static::withTrashed()->where('next_occurrence_id', $task->id)->toBase()->update(['next_occurrence_id' => null]);
+        });
+
+        // Ao criar a tarefa e sempre que a data, a hora ou a antecedência mudam, o lembrete é armado de novo.
+        // Se a hora do lembrete já passou (tarefa de hoje com "um dia antes", tarefa atrasada passada para
+        // hoje), fica logo dado como tratado: não sai um email atrasado nem fora de horas.
+        static::saving(function (Task $task): void {
+            if (! $task->exists || $task->isDirty(self::REMINDER_FIELDS)) {
+                $remindAt = $task->remindAt();
+
+                $task->reminded_at = $remindAt !== null && $remindAt->isPast() ? CarbonImmutable::now('UTC') : null;
+            }
+        });
+
+        // O comando dos lembretes pode ter marcado a tarefa depois de este pedido a ter lido: nesse caso o
+        // valor em memória não mudou e não seria gravado. Grava-se sempre, por consulta direta.
+        static::saved(function (Task $task): void {
+            if (! $task->wasRecentlyCreated && $task->wasChanged(self::REMINDER_FIELDS)) {
+                static::withTrashed()->whereKey($task->id)->toBase()->update(['reminded_at' => $task->reminded_at]);
+            }
         });
 
         static::saving(function (Task $task): void {
@@ -100,11 +140,13 @@ class Task extends Model
         'completed',
         'recurrence',
         'recurrence_until',
+        'remind_minutes_before',
     ];
 
     protected $hidden = [
         'next_occurrence_id',
         'recurrence_anchor',
+        'reminded_at',
     ];
 
     protected function casts(): array
@@ -113,6 +155,8 @@ class Task extends Model
             'title' => 'encrypted',
             'notes' => 'encrypted',
             'completed' => 'boolean',
+            'remind_minutes_before' => 'integer',
+            'reminded_at' => 'datetime',
         ];
     }
 
@@ -263,7 +307,7 @@ class Task extends Model
                 return null;
             }
 
-            $next = $current->replicate(['completed', 'next_occurrence_id', 'deleted_at']);
+            $next = $current->replicate(['completed', 'next_occurrence_id', 'deleted_at', 'reminded_at']);
             $next->due_date = $date;
             $next->completed = false;
             $next->save();
@@ -302,6 +346,63 @@ class Task extends Model
             $next->forceDelete();
             $this->next_occurrence_id = null;
         }
+    }
+
+    /**
+     * Momento em que o lembrete deve ser enviado (em UTC), ou nulo se a tarefa não tem lembrete ou data.
+     * A hora da tarefa é a do fuso horário do utilizador; sem hora, conta como REMINDER_DEFAULT_TIME.
+     */
+    public function remindAt(): ?CarbonImmutable
+    {
+        if ($this->remind_minutes_before === null || ! $this->due_date) {
+            return null;
+        }
+
+        $timezone = $this->user?->timezone ?: User::DEFAULT_TIMEZONE;
+        $moment = substr((string) $this->due_date, 0, 10).' '.($this->start_time ?: self::REMINDER_DEFAULT_TIME);
+
+        $start = CarbonImmutable::parse($moment, $timezone);
+
+        // Dias inteiros contam-se como dias de calendário: "um dia antes" é à mesma hora da véspera,
+        // também quando muda a hora de verão pelo meio
+        $remindAt = $this->remind_minutes_before % 1440 === 0
+            ? $start->subDays(intdiv($this->remind_minutes_before, 1440))
+            : $start->subMinutes($this->remind_minutes_before);
+
+        return $remindAt->utc();
+    }
+
+    /**
+     * Fica com o lembrete para o enviar: marca-o como tratado só se ainda estiver por enviar e a tarefa
+     * continuar por concluir, fora da reciclagem e com a mesma data, hora e antecedência com que foi lida.
+     * Devolve falso se outro processo ficou com ele ou se a tarefa entretanto mudou.
+     */
+    public function claimReminder(CarbonImmutable $at): bool
+    {
+        $claimed = static::query()
+            ->whereKey($this->id)
+            ->whereNull('reminded_at')
+            ->where('completed', false)
+            ->where('due_date', $this->getRawOriginal('due_date'))
+            ->where('start_time', $this->getRawOriginal('start_time'))
+            ->where('remind_minutes_before', $this->getRawOriginal('remind_minutes_before'))
+            ->toBase()
+            ->update(['reminded_at' => $at]);
+
+        if ($claimed === 1) {
+            $this->reminded_at = $at;
+        }
+
+        return $claimed === 1;
+    }
+
+    /**
+     * Devolve o lembrete (o envio falhou), para ser tentado de novo.
+     */
+    public function releaseReminder(): void
+    {
+        static::query()->whereKey($this->id)->toBase()->update(['reminded_at' => null]);
+        $this->reminded_at = null;
     }
 
     /**

@@ -16,6 +16,8 @@ export interface TaskDraft {
     /** Repetição (os rascunhos mais antigos não a têm) */
     recurrence?: string;
     recurrence_until?: string;
+    /** Lembrete: 'none' ou os minutos de antecedência em texto (os rascunhos mais antigos não o têm) */
+    reminder?: string;
     /** Ids das etiquetas escolhidas (os rascunhos mais antigos não o têm) */
     tags?: number[];
     /** Subtarefas tal como estavam no formulário (os rascunhos mais antigos não as têm) */

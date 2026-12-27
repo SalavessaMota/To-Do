@@ -80,6 +80,7 @@ abstract class TaskRequest extends FormRequest
             'priority' => ['required', Rule::in(Task::PRIORITIES)],
             'recurrence' => ['nullable', Rule::in(Task::RECURRENCES), $this->needsDate()],
             'recurrence_until' => ['nullable', 'date_format:Y-m-d', $this->endsOnOrAfterDueDate()],
+            'remind_minutes_before' => ['nullable', 'integer', Rule::in(Task::REMINDER_OPTIONS), $this->needsDate('Para receber um lembrete, escolha uma data.'), $this->reminderStillAhead()],
             'tags' => ['nullable', 'array', 'max:'.Tag::MAX_PER_TASK],
             ...$this->subtaskRules(),
             'attachments' => ['nullable', 'array', 'max:10'],
@@ -111,13 +112,57 @@ abstract class TaskRequest extends FormRequest
     }
 
     /**
-     * Uma tarefa que se repete precisa de uma data de partida.
+     * Uma tarefa que se repete, ou com lembrete, precisa de uma data.
      */
-    private function needsDate(): Closure
+    private function needsDate(string $message = 'Para a tarefa se repetir, escolha uma data.'): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail) use ($message): void {
+            // "0" (lembrete na hora) também conta como preenchido
+            if ($value !== null && $value !== '' && ! $this->input('due_date')) {
+                $fail($message);
+            }
+        };
+    }
+
+    /**
+     * Um lembrete cuja hora já passou nunca seria enviado: recusa-se, para não parecer que está marcado.
+     * Só quando o lembrete é novo ou a data, a hora ou a antecedência mudam; editar outra coisa numa
+     * tarefa cujo lembrete já saiu não dá erro.
+     */
+    private function reminderStillAhead(): Closure
     {
         return function (string $attribute, mixed $value, Closure $fail): void {
-            if ($value && ! $this->input('due_date')) {
-                $fail('Para a tarefa se repetir, escolha uma data.');
+            $dueDate = $this->input('due_date');
+
+            if ($value === null || $value === '' || ! is_string($dueDate) || $dueDate === '') {
+                return;
+            }
+
+            $candidate = new Task([
+                'due_date' => $dueDate,
+                'start_time' => $this->input('start_time') ?: null,
+                'remind_minutes_before' => (int) $value,
+            ]);
+            $candidate->setRelation('user', $this->user());
+
+            $current = $this->route('task');
+
+            if ($current instanceof Task
+                && substr((string) $current->due_date, 0, 10) === $candidate->due_date
+                && $current->start_time === $candidate->start_time
+                && $current->remind_minutes_before === $candidate->remind_minutes_before) {
+                return;
+            }
+
+            try {
+                $remindAt = $candidate->remindAt();
+            } catch (\Throwable) {
+                // Data ou hora inválidas: as regras desses campos já tratam do erro
+                return;
+            }
+
+            if ($remindAt?->isPast()) {
+                $fail('A hora deste lembrete já passou. Escolha outra antecedência ou tire o lembrete.');
             }
         };
     }
@@ -152,6 +197,8 @@ abstract class TaskRequest extends FormRequest
         return [
             'due_date.required' => 'Selecione uma data.',
             'recurrence.in' => 'Escolha uma das opções de repetição.',
+            'remind_minutes_before.in' => 'Escolha uma das opções de lembrete.',
+            'remind_minutes_before.integer' => 'Escolha uma das opções de lembrete.',
             'recurrence_until.date_format' => 'Selecione uma data válida.',
             'due_date.date_format' => 'Selecione uma data válida.',
             'start_time.required_with' => 'Indique a hora de início.',
@@ -183,6 +230,7 @@ abstract class TaskRequest extends FormRequest
             'end_time' => 'hora de término',
             'priority' => 'prioridade',
             'recurrence' => 'repetição',
+            'remind_minutes_before' => 'lembrete',
             'recurrence_until' => 'fim da repetição',
             'completed' => 'estado',
             'attachments' => 'anexos',

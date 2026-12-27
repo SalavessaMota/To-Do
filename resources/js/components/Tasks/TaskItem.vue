@@ -7,6 +7,7 @@ import type { Task } from '@/types/task';
 import { Link } from '@inertiajs/vue3';
 import { TASK_ROW_STATE } from '@/composables/useTaskActions';
 import { recurrenceLabel } from '@/lib/recurrence';
+import { reminderLabel } from '@/lib/reminders';
 import { useUserToday } from '@/composables/useUserToday';
 import { CalendarCheck, ChevronDown, ListChecks, Paperclip, Repeat, Trash2 } from 'lucide-vue-next';
 import { computed, inject } from 'vue';
@@ -30,6 +31,7 @@ const emit = defineEmits<{
 const priority = computed(() => priorityOf(props.task.priority));
 const timeRange = computed(() => formatTimeRange(props.task.start_time, props.task.end_time));
 const recurrence = computed(() => recurrenceLabel(props.task));
+const reminder = computed(() => reminderLabel(props.task.remind_minutes_before));
 
 /**
  * Estado "concluída" mostrado: o do clique, enquanto o servidor não responde, ou o da tarefa.
@@ -198,6 +200,8 @@ function toggleComplete() {
                 </p>
 
                 <p v-if="recurrence" class="mb-1"><strong class="mx-3">Repete:</strong> {{ recurrence }}</p>
+
+                <p v-if="reminder" class="mb-1"><strong class="mx-3">Lembrete:</strong> {{ reminder }}</p>
 
                 <!-- Subtarefas: podem ser concluídas aqui mesmo (só nas listas com ações; noutros sítios ficam só de leitura) -->
                 <fieldset v-if="subtasks.length > 0" class="mx-3 mb-2 mt-3" :disabled="!rowState">

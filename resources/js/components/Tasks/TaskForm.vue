@@ -17,6 +17,7 @@ import { formatDate, formatTime } from '@/lib/dates';
 import { PRIORITIES, PRIORITY_ORDER } from '@/lib/priority';
 import type { SharedData } from '@/types';
 import { RECURRENCE_ORDER, RECURRENCES } from '@/lib/recurrence';
+import { REMINDERS } from '@/lib/reminders';
 import type { Subtask, Tag, Task, TaskPriority } from '@/types/task';
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import LeaveConfirmDialog from '@/components/LeaveConfirmDialog.vue';
@@ -71,6 +72,8 @@ const form = useForm({
     // 'none' em vez de vazio: o select não aceita valores vazios
     recurrence: (props.task?.recurrence ?? 'none') as string,
     recurrence_until: props.task?.recurrence_until?.slice(0, 10) ?? '',
+    // 'none' ou os minutos de antecedência, em texto (o select trabalha com texto)
+    reminder: props.task?.remind_minutes_before == null ? 'none' : String(props.task.remind_minutes_before),
     // Pela ordem em que as etiquetas aparecem no formulário (a mesma que toggleTag mantém)
     tags: (props.tags ?? []).map((tag) => tag.id).filter((id) => (props.task?.tags ?? []).some((tag) => tag.id === id)),
     subtasks: (props.task?.subtasks ?? []).map(subtaskField),
@@ -123,7 +126,12 @@ function clearRecurrenceUntil() {
 function recurrencePayload() {
     const repeats = form.recurrence !== 'none';
 
-    return { recurrence: repeats ? form.recurrence : '', recurrence_until: repeats ? form.recurrence_until : '' };
+    return {
+        recurrence: repeats ? form.recurrence : '',
+        recurrence_until: repeats ? form.recurrence_until : '',
+        // Vazio = sem lembrete
+        remind_minutes_before: form.reminder === 'none' ? '' : form.reminder,
+    };
 }
 
 // Linhas deixadas em branco não são enviadas
@@ -182,6 +190,7 @@ if (savedDraft && savedDraft.basis === draftBasis()) {
     form.completed = savedDraft.completed;
     form.recurrence = savedDraft.recurrence ?? 'none';
     form.recurrence_until = savedDraft.recurrence_until ?? '';
+    form.reminder = savedDraft.reminder ?? 'none';
     // Rascunhos antigos não têm etiquetas; as que entretanto foram apagadas ficam de fora
     form.tags = (savedDraft.tags ?? []).filter((id) => (props.tags ?? []).some((tag) => tag.id === id));
     // As linhas que já existiam ficam com a mesma "key": assim, desfazer as alterações deixa o formulário igual ao inicial
@@ -222,6 +231,7 @@ const saveDraft = useDebounceFn(() => {
         completed: form.completed,
         recurrence: form.recurrence,
         recurrence_until: form.recurrence_until,
+        reminder: form.reminder,
         tags: form.tags,
         subtasks: form.subtasks.map(({ id, title, completed }) => ({ id, title, completed })),
         basis: draftBasis(),
@@ -230,7 +240,7 @@ const saveDraft = useDebounceFn(() => {
 
 // Observa o estado e não os eventos dos campos: a data e os selects mudam sem evento "input"
 watch(
-    () => [form.title, form.notes, form.due_date, form.start_time, form.end_time, form.priority, form.completed, form.recurrence, form.recurrence_until, form.tags, form.subtasks],
+    () => [form.title, form.notes, form.due_date, form.start_time, form.end_time, form.priority, form.completed, form.recurrence, form.recurrence_until, form.reminder, form.tags, form.subtasks],
     saveDraft,
     { deep: true },
 );
@@ -545,6 +555,26 @@ function submit() {
             <p v-if="form.recurrence !== 'none'" class="text-sm text-muted-foreground sm:col-span-2">
                 Ao concluir a tarefa, é criada a ocorrência seguinte, com as mesmas etiquetas e subtarefas.
             </p>
+        </div>
+
+        <!-- Lembrete -->
+        <div class="grid gap-2">
+            <Label for="reminder">Lembrete por email</Label>
+            <Select v-model="form.reminder">
+                <SelectTrigger id="reminder" class="w-full sm:w-[180px]">
+                    <SelectValue placeholder="Sem lembrete" />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectGroup>
+                        <SelectItem value="none">Sem lembrete</SelectItem>
+                        <SelectItem v-for="reminder in REMINDERS" :key="reminder.minutes" :value="String(reminder.minutes)">{{ reminder.label }}</SelectItem>
+                    </SelectGroup>
+                </SelectContent>
+            </Select>
+            <p v-if="form.reminder !== 'none'" class="text-sm text-muted-foreground">
+                {{ form.start_time ? 'Conta a partir da hora de início.' : 'Sem hora de início, a tarefa conta como às 09:00.' }}
+            </p>
+            <InputError :message="(form.errors as Record<string, string>).remind_minutes_before" />
         </div>
 
         <!-- Prioridade -->
