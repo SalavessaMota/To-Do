@@ -21,10 +21,13 @@ defineProps<{
     <div class="relative grid h-dvh flex-col items-center justify-center px-8 sm:px-0 lg:max-w-none lg:grid-cols-2 lg:px-0 text-black dark:text-white">
         <div class="relative hidden h-full flex-col bg-muted p-10 dark:border-r lg:flex">
             <div class="absolute inset-0">
-                <!-- A imagem não faz parte do repositório; se faltar, fica só o fundo do painel -->
+                <!-- Se a imagem falhar, fica só o fundo do painel -->
                 <img
                     v-show="!imageMissing"
-                    src="/storage/act1.jpg"
+                    src="/images/auth-desk.png"
+                    width="1024"
+                    height="1024"
+                    decoding="async"
                     alt=""
                     class="w-full h-full object-cover brightness-85"
                     @error="imageMissing = true"

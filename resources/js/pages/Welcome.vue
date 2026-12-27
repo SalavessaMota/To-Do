@@ -65,10 +65,13 @@ const imageMissing = ref(false);
                         </div>
                     </div>
 
-                    <!-- A imagem não faz parte do repositório; se faltar, a coluna não é mostrada -->
+                    <!-- Se a imagem falhar, a coluna não é mostrada -->
                     <div v-if="!imageMissing" class="lg:w-1/2 h-56 lg:h-auto">
                         <img
-                            src="/storage/todoTech.jpg"
+                            src="/images/welcome-desk.png"
+                            width="1200"
+                            height="800"
+                            decoding="async"
                             alt=""
                             class="w-full h-full object-cover"
                             @error="imageMissing = true"
