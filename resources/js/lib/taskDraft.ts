@@ -13,6 +13,9 @@ export interface TaskDraft {
     end_time: string;
     priority: TaskPriority;
     completed: boolean;
+    /** Repetição (os rascunhos mais antigos não a têm) */
+    recurrence?: string;
+    recurrence_until?: string;
     /** Ids das etiquetas escolhidas (os rascunhos mais antigos não o têm) */
     tags?: number[];
     /** Subtarefas tal como estavam no formulário (os rascunhos mais antigos não as têm) */

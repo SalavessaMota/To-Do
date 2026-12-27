@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { formatDate, formatTimeRange } from '@/lib/dates';
 import { priorityOf } from '@/lib/priority';
+import { recurrenceLabel } from '@/lib/recurrence';
 import type { BreadcrumbItem } from '@/types';
 import type { Task } from '@/types/task';
 import { Head, Link } from '@inertiajs/vue3';
@@ -18,6 +19,7 @@ const breadcrumbs: BreadcrumbItem[] = [{ title: 'Detalhes da Tarefa', href: rout
 
 const priority = computed(() => priorityOf(props.task.priority));
 const timeRange = computed(() => formatTimeRange(props.task.start_time, props.task.end_time));
+const recurrence = computed(() => recurrenceLabel(props.task));
 </script>
 
 <template>
@@ -40,6 +42,8 @@ const timeRange = computed(() => formatTimeRange(props.task.start_time, props.ta
                 </p>
 
                 <p v-if="timeRange" class="mt-2 text-gray-500"><strong class="mr-2">Horário:</strong> {{ timeRange }}</p>
+
+                <p v-if="recurrence" class="mt-2 text-gray-500"><strong class="mr-2">Repete:</strong> {{ recurrence }}</p>
 
                 <p class="mt-2 text-gray-500">
                     <strong class="mr-2">Prioridade:</strong>

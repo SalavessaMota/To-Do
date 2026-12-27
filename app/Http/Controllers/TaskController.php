@@ -145,6 +145,8 @@ class TaskController extends Controller
         $this->authorize('update', $task);
 
         DB::transaction(function () use ($request, $task): void {
+            $wasCompleted = $task->completed;
+
             $task->update($request->safe()->except(['attachments', 'tags', 'subtasks']));
 
             // Um formulário com ficheiros não consegue enviar uma lista vazia: sem o campo, a tarefa fica sem etiquetas
@@ -157,6 +159,9 @@ class TaskController extends Controller
 
             // Tal como as etiquetas: sem o campo, a tarefa fica sem subtarefas
             $task->syncSubtasks($request->validated('subtasks') ?? []);
+
+            // Só agora, com as etiquetas e subtarefas novas já gravadas, para a ocorrência seguinte as copiar
+            $task->syncRecurrence($wasCompleted);
         });
 
         $this->storeAttachments($request, $task);
@@ -171,7 +176,13 @@ class TaskController extends Controller
     {
         $this->authorize('update', $task);
 
-        $task->update(['completed' => ! $task->completed]);
+        // Concluir e criar a ocorrência seguinte (ou reabrir e retirá-la) é uma só operação
+        DB::transaction(function () use ($task): void {
+            $wasCompleted = $task->completed;
+
+            $task->update(['completed' => ! $wasCompleted]);
+            $task->syncRecurrence($wasCompleted);
+        });
 
         return $this->done($request);
     }
@@ -185,7 +196,8 @@ class TaskController extends Controller
 
         $task->delete();
 
-        return $this->done($request);
+        // Uma tarefa por concluir que se repete é a única que transporta a série: a lista avisa que ela termina aqui
+        return $this->done($request, $task->recurrence && ! $task->completed ? ['ended_series' => true] : []);
     }
 
     /**
@@ -217,10 +229,10 @@ class TaskController extends Controller
      * e recarregam os dados a seguir: um pedido destes não pode ser cancelado por outra navegação, ao
      * contrário de uma visita do Inertia. Os restantes pedidos voltam à página anterior.
      */
-    private function done(Request $request): JsonResponse|RedirectResponse
+    private function done(Request $request, array $extra = []): JsonResponse|RedirectResponse
     {
         return $request->wantsJson()
-            ? response()->json(['success' => true])
+            ? response()->json(['success' => true, ...$extra])
             : redirect()->back();
     }
 
@@ -256,6 +268,11 @@ class TaskController extends Controller
         $this->authorize('update', $task);
 
         $validated = $request->validated();
+
+        // Arrastada para depois do fim da repetição, a série passa a acabar nesta ocorrência
+        if ($task->recurrence_until && $validated['due_date'] > substr((string) $task->recurrence_until, 0, 10)) {
+            $task->recurrence_until = $validated['due_date'];
+        }
 
         $task->update([
             'due_date' => $validated['due_date'],

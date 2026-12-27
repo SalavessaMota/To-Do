@@ -12,12 +12,15 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 class Task extends Model
 {
     use HasFactory, Prunable, SoftDeletes;
 
     public const PRIORITIES = ['high', 'medium', 'low'];
+
+    public const RECURRENCES = ['daily', 'weekdays', 'weekly', 'monthly', 'yearly'];
 
     /**
      * Dias que uma tarefa eliminada fica recuperável antes de ser apagada de vez.
@@ -47,6 +50,26 @@ class Task extends Model
 
             TaskFile::deleteFromDisk($task->filePathsToDelete);
             $task->filePathsToDelete = [];
+
+            // Quem apontava para esta tarefa como ocorrência seguinte deixa de apontar
+            static::withTrashed()->where('next_occurrence_id', $task->id)->toBase()->update(['next_occurrence_id' => null]);
+        });
+
+        static::saving(function (Task $task): void {
+            // Sem repetição não há data de fim nem data de partida
+            if (! $task->recurrence) {
+                $task->recurrence = null;
+                $task->recurrence_until = null;
+                $task->recurrence_anchor = null;
+
+                return;
+            }
+
+            // A série (re)começa na data da tarefa quando a repetição é definida e sempre que o utilizador muda
+            // a data ou o tipo de repetição. Uma ocorrência criada pela anterior já traz a data de partida.
+            if ($task->recurrence_anchor === null || ($task->exists && $task->isDirty(['due_date', 'recurrence']))) {
+                $task->recurrence_anchor = $task->due_date;
+            }
         });
     }
 
@@ -67,6 +90,13 @@ class Task extends Model
         'end_time',
         'priority',
         'completed',
+        'recurrence',
+        'recurrence_until',
+    ];
+
+    protected $hidden = [
+        'next_occurrence_id',
+        'recurrence_anchor',
     ];
 
     protected function casts(): array
@@ -83,6 +113,20 @@ class Task extends Model
      * Um cast "date" gravaria "Y-m-d 00:00:00" em SQLite e partia os filtros por data.
      */
     protected function dueDate(): Attribute
+    {
+        return Attribute::make(
+            set: fn ($value) => $value ? Carbon::parse($value)->toDateString() : null,
+        );
+    }
+
+    protected function recurrenceAnchor(): Attribute
+    {
+        return Attribute::make(
+            set: fn ($value) => $value ? Carbon::parse($value)->toDateString() : null,
+        );
+    }
+
+    protected function recurrenceUntil(): Attribute
     {
         return Attribute::make(
             set: fn ($value) => $value ? Carbon::parse($value)->toDateString() : null,
@@ -119,6 +163,137 @@ class Task extends Model
     public function files(): HasMany
     {
         return $this->hasMany(TaskFile::class);
+    }
+
+    /**
+     * Data (Y-m-d) da ocorrência seguinte, ou nulo se a repetição acabou.
+     * É sempre depois da data desta tarefa e nunca antes de "hoje": uma tarefa concluída com atraso
+     * salta as datas que já passaram.
+     */
+    public function nextOccurrenceDate(string $today): ?string
+    {
+        if (! in_array($this->recurrence, self::RECURRENCES, true) || ! $this->due_date) {
+            return null;
+        }
+
+        $due = Carbon::parse(substr((string) $this->due_date, 0, 10));
+        // Primeiro dia aceitável: o seguinte à data da tarefa, ou hoje se isso já passou
+        $earliest = Carbon::parse(max($due->copy()->addDay()->toDateString(), $today));
+
+        $date = match ($this->recurrence) {
+            'daily' => $earliest,
+            'weekdays' => $earliest->isWeekend() ? $earliest->copy()->nextWeekday() : $earliest,
+            // Mesmo dia da semana da tarefa
+            'weekly' => $due->copy()->addWeeks((int) ceil($due->diffInDays($earliest) / 7)),
+            'monthly', 'yearly' => $this->nextFromAnchor($due, $earliest),
+        };
+
+        if ($date === null) {
+            return null;
+        }
+
+        $next = $date->toDateString();
+        $until = $this->recurrence_until ? substr((string) $this->recurrence_until, 0, 10) : null;
+
+        return $until !== null && $next > $until ? null : $next;
+    }
+
+    /**
+     * Repetição mensal e anual: conta-se sempre a partir da data de partida da série, para o dia não ir
+     * encolhendo (31 de janeiro, 28 de fevereiro, 31 de março; 29 de fevereiro só nos anos bissextos).
+     */
+    private function nextFromAnchor(Carbon $due, Carbon $earliest): ?Carbon
+    {
+        $anchor = $this->recurrence_anchor ? Carbon::parse(substr((string) $this->recurrence_anchor, 0, 10)) : $due;
+
+        // 2400 passos são 200 anos de meses; uma série que não chega a "hoje" nesse espaço não continua
+        for ($step = 1; $step <= 2400; $step++) {
+            $date = $this->recurrence === 'monthly'
+                ? $anchor->copy()->addMonthsNoOverflow($step)
+                : $anchor->copy()->addYearsNoOverflow($step);
+
+            if ($date->gte($earliest)) {
+                return $date;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Cria a ocorrência seguinte de uma tarefa que se repete: mesma tarefa, por concluir, na data seguinte,
+     * com as mesmas etiquetas e as subtarefas por fazer. Os anexos não são copiados.
+     * Só cria uma vez: reabrir e voltar a concluir a tarefa não cria outra, nem dois pedidos ao mesmo tempo.
+     * Chama-se depois de a tarefa, as etiquetas e as subtarefas estarem gravadas (ver TaskController).
+     */
+    public function createNextOccurrence(): ?Task
+    {
+        return DB::transaction(function (): ?Task {
+            // Lê-se de novo com bloqueio: outro pedido pode ter acabado de criar a ocorrência
+            $current = static::query()->lockForUpdate()->find($this->id);
+
+            if (! $current || ! $current->completed || $current->next_occurrence_id !== null) {
+                return null;
+            }
+
+            $date = $current->nextOccurrenceDate($current->user?->today() ?? now()->toDateString());
+
+            if ($date === null) {
+                return null;
+            }
+
+            $next = $current->replicate(['completed', 'next_occurrence_id', 'deleted_at']);
+            $next->due_date = $date;
+            $next->completed = false;
+            $next->save();
+
+            $next->tags()->sync($current->tags()->pluck('tags.id')->all());
+
+            // Sem tocar na tarefa nova a cada subtarefa: fica com a data de alteração igual à de criação
+            static::withoutTouching(function () use ($current, $next): void {
+                foreach ($current->subtasks()->get() as $subtask) {
+                    $next->subtasks()->create(['title' => $subtask->title, 'position' => $subtask->position]);
+                }
+            });
+
+            // Sem eventos: é só a ligação, não uma alteração da tarefa
+            static::query()->whereKey($current->id)->toBase()->update(['next_occurrence_id' => $next->id]);
+            $this->next_occurrence_id = $next->id;
+
+            return $next;
+        });
+    }
+
+    /**
+     * Ao reabrir uma tarefa concluída por engano, a ocorrência seguinte é retirada se ainda estiver
+     * como foi criada (por concluir e sem alterações). Se já foi mexida, fica.
+     */
+    public function removeUntouchedNextOccurrence(): void
+    {
+        if ($this->next_occurrence_id === null) {
+            return;
+        }
+
+        $next = static::query()->find($this->next_occurrence_id);
+
+        if ($next && ! $next->completed && $next->updated_at->eq($next->created_at) && $next->files()->doesntExist()) {
+            // A eliminação definitiva limpa também a ligação (ver forceDeleted)
+            $next->forceDelete();
+            $this->next_occurrence_id = null;
+        }
+    }
+
+    /**
+     * Acerta a série depois de o estado de conclusão mudar: concluir cria a ocorrência seguinte,
+     * reabrir retira-a se ainda estiver intacta.
+     */
+    public function syncRecurrence(bool $wasCompleted): void
+    {
+        if (! $wasCompleted && $this->completed) {
+            $this->createNextOccurrence();
+        } elseif ($wasCompleted && ! $this->completed) {
+            $this->removeUntouchedNextOccurrence();
+        }
     }
 
     /**

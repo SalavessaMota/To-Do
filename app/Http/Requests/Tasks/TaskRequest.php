@@ -78,6 +78,8 @@ abstract class TaskRequest extends FormRequest
             // As notas são cifradas; 5000 caracteres cabem com folga numa coluna TEXT do MySQL
             'notes' => ['nullable', 'string', 'max:5000'],
             'priority' => ['required', Rule::in(Task::PRIORITIES)],
+            'recurrence' => ['nullable', Rule::in(Task::RECURRENCES), $this->needsDate()],
+            'recurrence_until' => ['nullable', 'date_format:Y-m-d', $this->endsOnOrAfterDueDate()],
             'tags' => ['nullable', 'array', 'max:'.Tag::MAX_PER_TASK],
             ...$this->subtaskRules(),
             'attachments' => ['nullable', 'array', 'max:10'],
@@ -108,6 +110,29 @@ abstract class TaskRequest extends FormRequest
         ];
     }
 
+    /**
+     * Uma tarefa que se repete precisa de uma data de partida.
+     */
+    private function needsDate(): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail): void {
+            if ($value && ! $this->input('due_date')) {
+                $fail('Para a tarefa se repetir, escolha uma data.');
+            }
+        };
+    }
+
+    private function endsOnOrAfterDueDate(): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail): void {
+            $dueDate = $this->input('due_date');
+
+            if ($value && is_string($dueDate) && $value < $dueDate) {
+                $fail('A repetição não pode acabar antes da data da tarefa.');
+            }
+        };
+    }
+
     protected function endsAfterStart(): Closure
     {
         return function (string $attribute, mixed $value, Closure $fail): void {
@@ -126,6 +151,8 @@ abstract class TaskRequest extends FormRequest
     {
         return [
             'due_date.required' => 'Selecione uma data.',
+            'recurrence.in' => 'Escolha uma das opções de repetição.',
+            'recurrence_until.date_format' => 'Selecione uma data válida.',
             'due_date.date_format' => 'Selecione uma data válida.',
             'start_time.required_with' => 'Indique a hora de início.',
             'attachments.*.mimes' => 'Tipo de ficheiro não permitido. Aceites: :values.',
@@ -155,6 +182,8 @@ abstract class TaskRequest extends FormRequest
             'start_time' => 'hora de início',
             'end_time' => 'hora de término',
             'priority' => 'prioridade',
+            'recurrence' => 'repetição',
+            'recurrence_until' => 'fim da repetição',
             'completed' => 'estado',
             'attachments' => 'anexos',
             'tags' => 'etiquetas',

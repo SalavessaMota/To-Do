@@ -16,6 +16,7 @@ import { useToast } from '@/components/ui/toast/use-toast';
 import { formatDate, formatTime } from '@/lib/dates';
 import { PRIORITIES, PRIORITY_ORDER } from '@/lib/priority';
 import type { SharedData } from '@/types';
+import { RECURRENCE_ORDER, RECURRENCES } from '@/lib/recurrence';
 import type { Subtask, Tag, Task, TaskPriority } from '@/types/task';
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import LeaveConfirmDialog from '@/components/LeaveConfirmDialog.vue';
@@ -67,6 +68,9 @@ const form = useForm({
     end_time: formatTime(props.task?.end_time),
     priority: (props.task?.priority ?? 'medium') as TaskPriority,
     completed: props.task?.completed ?? false,
+    // 'none' em vez de vazio: o select não aceita valores vazios
+    recurrence: (props.task?.recurrence ?? 'none') as string,
+    recurrence_until: props.task?.recurrence_until?.slice(0, 10) ?? '',
     // Pela ordem em que as etiquetas aparecem no formulário (a mesma que toggleTag mantém)
     tags: (props.tags ?? []).map((tag) => tag.id).filter((id) => (props.task?.tags ?? []).some((tag) => tag.id === id)),
     subtasks: (props.task?.subtasks ?? []).map(subtaskField),
@@ -107,6 +111,19 @@ function removeSubtask(index: number) {
     } else {
         nextTick(() => document.getElementById('add-subtask')?.focus());
     }
+}
+
+// O botão de limpar desaparece ao ser usado: o foco passa para o campo, em vez de se perder
+function clearRecurrenceUntil() {
+    form.recurrence_until = '';
+    document.getElementById('recurrence_until')?.focus();
+}
+
+// Repetição tal como o servidor a espera: vazia se a tarefa não se repete, e nesse caso sem data de fim
+function recurrencePayload() {
+    const repeats = form.recurrence !== 'none';
+
+    return { recurrence: repeats ? form.recurrence : '', recurrence_until: repeats ? form.recurrence_until : '' };
 }
 
 // Linhas deixadas em branco não são enviadas
@@ -163,6 +180,8 @@ if (savedDraft && savedDraft.basis === draftBasis()) {
     form.end_time = savedDraft.end_time;
     form.priority = savedDraft.priority;
     form.completed = savedDraft.completed;
+    form.recurrence = savedDraft.recurrence ?? 'none';
+    form.recurrence_until = savedDraft.recurrence_until ?? '';
     // Rascunhos antigos não têm etiquetas; as que entretanto foram apagadas ficam de fora
     form.tags = (savedDraft.tags ?? []).filter((id) => (props.tags ?? []).some((tag) => tag.id === id));
     // As linhas que já existiam ficam com a mesma "key": assim, desfazer as alterações deixa o formulário igual ao inicial
@@ -201,6 +220,8 @@ const saveDraft = useDebounceFn(() => {
         end_time: form.end_time,
         priority: form.priority,
         completed: form.completed,
+        recurrence: form.recurrence,
+        recurrence_until: form.recurrence_until,
         tags: form.tags,
         subtasks: form.subtasks.map(({ id, title, completed }) => ({ id, title, completed })),
         basis: draftBasis(),
@@ -209,7 +230,7 @@ const saveDraft = useDebounceFn(() => {
 
 // Observa o estado e não os eventos dos campos: a data e os selects mudam sem evento "input"
 watch(
-    () => [form.title, form.notes, form.due_date, form.start_time, form.end_time, form.priority, form.completed, form.tags, form.subtasks],
+    () => [form.title, form.notes, form.due_date, form.start_time, form.end_time, form.priority, form.completed, form.recurrence, form.recurrence_until, form.tags, form.subtasks],
     saveDraft,
     { deep: true },
 );
@@ -353,7 +374,7 @@ function deleteFile(fileId: number) {
  */
 function submit() {
     if (props.task) {
-        form.transform((data) => ({ ...data, subtasks: subtasksPayload(), _method: 'put' })).post(route('tasks.update', props.task.id), {
+        form.transform((data) => ({ ...data, ...recurrencePayload(), subtasks: subtasksPayload(), _method: 'put' })).post(route('tasks.update', props.task.id), {
             forceFormData: true,
             preserveScroll: true,
             onSuccess: () => {
@@ -378,6 +399,7 @@ function submit() {
         start_time: data.start_time,
         end_time: data.end_time,
         priority: data.priority,
+        ...recurrencePayload(),
         tags: data.tags,
         subtasks: subtasksPayload(),
         attachments: data.attachments,
@@ -481,6 +503,48 @@ function submit() {
                 </div>
                 <InputError :message="form.errors.end_time" />
             </div>
+        </div>
+
+        <!-- Repetição -->
+        <div class="grid items-start gap-6 sm:grid-cols-2">
+            <div class="grid gap-2">
+                <Label for="recurrence">Repetir</Label>
+                <Select v-model="form.recurrence">
+                    <SelectTrigger id="recurrence" class="w-full sm:w-[180px]">
+                        <SelectValue placeholder="Não repete" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectGroup>
+                            <SelectItem value="none">Não repete</SelectItem>
+                            <SelectItem v-for="option in RECURRENCE_ORDER" :key="option" :value="option">{{ RECURRENCES[option] }}</SelectItem>
+                        </SelectGroup>
+                    </SelectContent>
+                </Select>
+                <InputError :message="form.errors.recurrence" />
+            </div>
+
+            <!-- Só para tarefas que se repetem -->
+            <div v-if="form.recurrence !== 'none'" class="grid gap-2">
+                <Label for="recurrence_until">Repetir até (opcional)</Label>
+                <div class="flex gap-2">
+                    <!-- Sem "min": uma data anterior à da tarefa recebe a mensagem da aplicação, não o balão de validação do browser -->
+                    <Input id="recurrence_until" type="date" v-model="form.recurrence_until" />
+                    <Button
+                        v-if="form.recurrence_until"
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Limpar a data de fim da repetição"
+                        @click="clearRecurrenceUntil"
+                    >
+                        <X class="h-4 w-4" aria-hidden="true" />
+                    </Button>
+                </div>
+                <InputError :message="form.errors.recurrence_until" />
+            </div>
+            <p v-if="form.recurrence !== 'none'" class="text-sm text-muted-foreground sm:col-span-2">
+                Ao concluir a tarefa, é criada a ocorrência seguinte, com as mesmas etiquetas e subtarefas.
+            </p>
         </div>
 
         <!-- Prioridade -->

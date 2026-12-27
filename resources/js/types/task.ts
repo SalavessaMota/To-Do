@@ -1,5 +1,7 @@
 export type TaskPriority = 'high' | 'medium' | 'low';
 
+export type TaskRecurrence = 'daily' | 'weekdays' | 'weekly' | 'monthly' | 'yearly';
+
 export type TagColor = 'gray' | 'red' | 'orange' | 'amber' | 'green' | 'teal' | 'blue' | 'indigo' | 'purple' | 'pink';
 
 export interface Tag {
@@ -33,6 +35,10 @@ export interface Task {
     end_time: string | null;
     priority: TaskPriority;
     completed: boolean;
+    /** Como a tarefa se repete; nulo se não se repete */
+    recurrence?: TaskRecurrence | null;
+    /** Último dia (Y-m-d) em que ainda se repete; nulo se não tem fim */
+    recurrence_until?: string | null;
     updated_at?: string;
     files_count?: number;
     files?: TaskFile[];

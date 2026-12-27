@@ -6,7 +6,8 @@ import { priorityOf } from '@/lib/priority';
 import type { Task } from '@/types/task';
 import { Link } from '@inertiajs/vue3';
 import { TASK_ROW_STATE } from '@/composables/useTaskActions';
-import { ChevronDown, ListChecks, Paperclip, Trash2 } from 'lucide-vue-next';
+import { recurrenceLabel } from '@/lib/recurrence';
+import { ChevronDown, ListChecks, Paperclip, Repeat, Trash2 } from 'lucide-vue-next';
 import { computed, inject } from 'vue';
 
 /**
@@ -27,6 +28,7 @@ const emit = defineEmits<{
 
 const priority = computed(() => priorityOf(props.task.priority));
 const timeRange = computed(() => formatTimeRange(props.task.start_time, props.task.end_time));
+const recurrence = computed(() => recurrenceLabel(props.task));
 
 /**
  * Estado "concluída" mostrado: o do clique, enquanto o servidor não responde, ou o da tarefa.
@@ -128,6 +130,12 @@ function toggleComplete() {
                             <span v-if="timeRange" class="whitespace-nowrap">{{ timeRange }}</span>
                         </small>
 
+                        <!-- Tarefa que se repete -->
+                        <span v-if="recurrence" class="shrink-0 text-gray-500 dark:text-gray-400" :title="`Repete: ${recurrence}`">
+                            <Repeat class="h-3.5 w-3.5" aria-hidden="true" />
+                            <span class="sr-only">Repete: {{ recurrence }}</span>
+                        </span>
+
                         <!-- Etiquetas, se a tarefa as tiver -->
                         <span v-if="task.tags && task.tags.length" class="flex min-w-0 flex-wrap gap-1">
                             <span class="sr-only">Etiquetas:</span>
@@ -183,6 +191,8 @@ function toggleComplete() {
                     <strong class="mx-3">Prioridade:</strong>
                     <span :class="priority.text">{{ priority.label }}</span>
                 </p>
+
+                <p v-if="recurrence" class="mb-1"><strong class="mx-3">Repete:</strong> {{ recurrence }}</p>
 
                 <!-- Subtarefas: podem ser concluídas aqui mesmo (só nas listas com ações; noutros sítios ficam só de leitura) -->
                 <fieldset v-if="subtasks.length > 0" class="mx-3 mb-2 mt-3" :disabled="!rowState">

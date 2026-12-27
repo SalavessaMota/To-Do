@@ -315,8 +315,12 @@ export function useTaskActions() {
 
         state.deleting.add(id);
 
+        let endedSeries = false;
+
         try {
-            await axios.delete(route('tasks.destroy', id), JSON_REQUEST);
+            const { data } = await axios.delete<{ ended_series?: boolean }>(route('tasks.destroy', id), JSON_REQUEST);
+
+            endedSeries = data.ended_series === true;
         } catch (error) {
             // A linha volta à lista
             state.deleting.delete(id);
@@ -328,7 +332,8 @@ export function useTaskActions() {
         // O aviso só aparece depois de o servidor confirmar a eliminação
         toast({
             title: 'Tarefa eliminada!',
-            description: 'A tarefa foi removida da sua lista.',
+            // Sem a ocorrência por concluir, uma tarefa que se repete não volta a aparecer
+            description: endedSeries ? 'A tarefa repetia-se: a repetição termina aqui. Anule para a manter.' : 'A tarefa foi removida da sua lista.',
             duration: 8000,
             action: h(ToastAction, { altText: 'Anular a eliminação da tarefa', onClick: () => restoreTask(id) }, () => 'Anular'),
         });
