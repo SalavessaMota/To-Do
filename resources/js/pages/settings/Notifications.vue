@@ -164,7 +164,7 @@ async function disable() {
                     <div v-else class="flex flex-wrap items-center justify-between gap-3">
                         <!-- role="status": só o texto do estado é lido quando muda, depois de ativar ou desativar -->
                         <p class="flex items-center gap-2 text-sm" :class="{ 'font-medium': enabled }" role="status">
-                            <BellRing v-if="enabled" class="h-4 w-4 text-green-600" aria-hidden="true" />
+                            <BellRing v-if="enabled" class="h-4 w-4 text-success" aria-hidden="true" />
                             <BellOff v-else class="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                             {{ enabled ? 'Notificações ativas neste dispositivo' : 'Notificações desativadas neste dispositivo' }}
                         </p>

@@ -25,7 +25,7 @@ const throttleError = computed(() => (form.errors as Record<string, string>).ema
     <AuthLayout title="Verifique o seu email" description="Por favor, verifique o seu endereço de email clicando no link que acabámos de lhe enviar.">
         <Head title="Verificação de email" />
 
-        <div v-if="status === 'verification-link-sent'" class="mb-4 text-center text-sm font-medium text-green-600">
+        <div v-if="status === 'verification-link-sent'" class="mb-4 text-center text-sm font-medium text-success">
             Um novo link de verificação foi enviado para o endereço de email que forneceu durante o registo.
         </div>
 

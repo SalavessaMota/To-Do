@@ -31,12 +31,12 @@ const submit = () => {
     <AuthBase title="Entre na sua conta" description="Introduza o seu email e palavra-passe para entrar">
         <Head title="Iniciar sessão" />
 
-        <div v-if="status" class="mb-4 text-center text-sm font-medium text-green-600">
+        <div v-if="status" class="mb-4 text-center text-sm font-medium text-success">
             {{ status }}
         </div>
 
         <form @submit.prevent="submit" class="flex flex-col gap-6">
-            <div class="grid gap-6 text-black dark:text-white">
+            <div class="grid gap-6">
                 <div class="grid gap-2">
                     <Label for="email">Endereço de email</Label>
                     <Input

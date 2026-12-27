@@ -25,7 +25,7 @@ const submit = () => {
     <AuthLayout title="Recuperar palavra-passe" description="Introduza o seu email para receber um link de redefinição da palavra-passe">
         <Head title="Recuperar palavra-passe" />
 
-        <div v-if="status" class="mb-4 text-center text-sm font-medium text-green-600">
+        <div v-if="status" class="mb-4 text-center text-sm font-medium text-success">
             {{ status }}
         </div>
 

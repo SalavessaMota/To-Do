@@ -112,7 +112,7 @@ const updatePassword = () => {
                             leave-active-class="transition ease-in-out"
                             leave-to-class="opacity-0"
                         >
-                            <p v-show="form.recentlySuccessful" class="text-sm text-neutral-600">Guardado.</p>
+                            <p v-show="form.recentlySuccessful" class="text-sm text-muted-foreground">Guardado.</p>
                         </Transition>
                     </div>
                 </form>

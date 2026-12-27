@@ -204,7 +204,7 @@ function deleteTag() {
                                     type="button"
                                     size="sm"
                                     variant="ghost"
-                                    class="text-red-600 hover:text-red-700 dark:text-red-400"
+                                    class="text-danger hover:bg-danger/10 hover:text-danger"
                                     :aria-label="`Eliminar a etiqueta ${tag.name}`"
                                     @click="askDelete(tag)"
                                 >

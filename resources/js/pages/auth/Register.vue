@@ -29,7 +29,7 @@ const submit = () => {
         <Head title="Criar conta" />
 
         <form @submit.prevent="submit" class="flex flex-col gap-6">
-            <div class="grid gap-6 text-black dark:text-white">
+            <div class="grid gap-6">
                 <div class="grid gap-2">
                     <Label for="name">Nome</Label>
                     <Input
